@@ -1,0 +1,2244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0a0d12">
+    <meta name="description" content="Toggle Track — Registro de tiempo offline, gratis y privado">
+    <title>Toggle Track</title>
+    <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Toggle+Track%22%2C%22short_name%22%3A%22Toggle%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230a0d12%22%2C%22theme_color%22%3A%22%230a0d12%22%2C%22description%22%3A%22Registro+de+tiempo+offline%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg+xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27+viewBox%3D%270+0+512+512%27%253E%253Crect+width%3D%27512%27+height%3D%27512%27+rx%3D%27100%27+fill%3D%27%2310b981%27%2F%253E%253Ctext+x%3D%27256%27+y%3D%27340%27+text-anchor%3D%27middle%27+font-size%3D%27300%27+font-family%3D%27sans-serif%27+fill%3D%27white%27%253ET%253C%2Ftext%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* ── DESIGN TOKENS ── */
+        :root {
+            --bg:#0a0d12; --surface:#111722; --surface2:#161b22;
+            --border:#1e2a3a; --accent:#10b981; --accent2:#34d399;
+            --text:#f0f4f8; --muted:#6b7280; --radius:16px;
+        }
+        *{font-family:'DM Sans',system-ui,sans-serif;box-sizing:border-box;}
+        .mono{font-family:'DM Mono',monospace;}
+        body{background:var(--bg);color:var(--text);-webkit-tap-highlight-color:transparent;}
+        .ios-pb{padding-bottom:env(safe-area-inset-bottom);}
+        nav{padding-top:max(12px,env(safe-area-inset-top));}
+        ::-webkit-scrollbar{width:4px;height:4px;}
+        ::-webkit-scrollbar-track{background:transparent;}
+        ::-webkit-scrollbar-thumb{background:#2d3748;border-radius:99px;}
+        select option{background:#161b22;}
+
+        /* ── BASE COMPONENTS ── */
+        .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);}
+        .card-hover{transition:border-color .2s,transform .2s;}
+        .card-hover:hover{border-color:var(--accent);transform:translateY(-1px);}
+        input,select,textarea{color:var(--text)!important;-webkit-text-fill-color:var(--text);}
+        input[type="color"]{-webkit-appearance:none;padding:0;}
+        input[type="color"]::-webkit-color-swatch-wrapper{padding:0;}
+        input[type="color"]::-webkit-color-swatch{border:none;border-radius:6px;}
+        :focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+
+        /* ── SIDEBAR ── */
+        .sidebar-link{transition:all .18s;cursor:pointer;border-radius:12px;}
+        .sidebar-link:hover{background:var(--surface2);}
+        .sidebar-link.active{background:var(--surface2);border-left:3px solid var(--accent);padding-left:calc(1rem + 1px);}
+
+        /* ── TIMER ── */
+        @keyframes pulse-glow{0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,.4);}50%{box-shadow:0 0 0 10px rgba(16,185,129,0);}}
+        .timer-running{animation:pulse-glow 2s infinite;}
+        @keyframes ticker{0%,100%{opacity:1;}50%{opacity:.55;}}
+        .ticking{animation:ticker 1s infinite;}
+
+        /* ── MODALS ── */
+        @keyframes modalPop{0%{transform:scale(.94) translateY(12px);opacity:0;}100%{transform:scale(1) translateY(0);opacity:1;}}
+        .modal{animation:modalPop .24s cubic-bezier(.34,1.56,.64,1);}
+        @keyframes confirmIn{0%{transform:scale(.9);opacity:0;}100%{transform:scale(1);opacity:1;}}
+        #confirm-dialog .modal{animation:confirmIn .18s cubic-bezier(.34,1.56,.64,1);}
+
+        /* ── TOAST ── */
+        #toast{display:none;pointer-events:none;}
+        #toast.visible{display:flex;pointer-events:auto;}
+        @keyframes toastIn{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+        #toast.visible{animation:toastIn .2s ease-out;}
+
+        /* ── FOCUS OVERLAY ── */
+        #focus-overlay{display:none;position:fixed;inset:0;z-index:10000;background:radial-gradient(ellipse at center,#0d1117 0%,#050709 100%);flex-direction:column;align-items:center;justify-content:center;}
+        #focus-overlay.visible{display:flex;}
+        @keyframes focusPulse{0%,100%{opacity:.3;transform:scale(1);}50%{opacity:.6;transform:scale(1.02);}}
+        .focus-ring{animation:focusPulse 3s ease-in-out infinite;}
+
+        /* ── HEATMAP ── */
+        .heatmap-cell{width:14px;height:14px;border-radius:3px;transition:transform .15s;cursor:default;}
+        .heatmap-cell:hover{transform:scale(1.4);z-index:10;position:relative;}
+        .heat-0{background:#161b22;}.heat-1{background:#064e3b;}.heat-2{background:#065f46;}
+        .heat-3{background:#047857;}.heat-4{background:#059669;}.heat-5{background:#10b981;}
+
+        /* ── TAGS ── */
+        .tag{display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:99px;font-size:11px;font-weight:500;border:1px solid;cursor:default;transition:all .15s;}
+        .tag.clickable{cursor:pointer;}
+        .tag.clickable:hover{filter:brightness(1.2);}
+
+        /* ── COLOR SWATCHES ── */
+        .color-swatch{width:28px;height:28px;border-radius:8px;cursor:pointer;border:2px solid transparent;transition:transform .12s,border-color .12s;}
+        .color-swatch:hover{transform:scale(1.18);}
+        .color-swatch.selected{border-color:white;transform:scale(1.18);}
+
+        /* ── REPORT UNIT BTNS ── */
+        .report-unit-btn{transition:all .15s;}
+        .active-unit{background:var(--accent);color:white!important;}
+
+        /* ── ENTRY ROWS ── */
+        .entry-row{transition:background .12s;}
+        .entry-row:hover{background:var(--surface2);}
+
+        /* ── PROGRESS ── */
+        @keyframes fillBar{from{width:0;}}
+        .progress-bar-fill{animation:fillBar .9s cubic-bezier(.4,0,.2,1) forwards;}
+
+        /* ── MOBILE NAV ── */
+        #mobile-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:rgba(13,17,23,.95);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom);z-index:200;}
+        @media(max-width:768px){
+            #mobile-nav{display:flex;}
+            #desktop-sidebar{display:none;}
+            #main-content{padding:16px;padding-bottom:90px;}
+            .hide-mobile{display:none!important;}
+            nav{padding-left:16px;padding-right:16px;}
+        }
+        .mobile-nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 0;cursor:pointer;transition:color .15s;color:var(--muted);font-size:9px;background:none;border:none;}
+        .mobile-nav-btn.active{color:var(--accent);}
+        .mobile-nav-btn i{font-size:18px;}
+
+        /* ── SECTION PANELS ── */
+        .section-panel{animation:sectionFade .22s ease-out;}
+        @keyframes sectionFade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+        /* ── STAT CARDS ── */
+        .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px 22px;}
+        .stat-card .stat-value{font-family:'DM Mono',monospace;font-size:2rem;font-weight:500;color:var(--accent2);line-height:1;}
+        .stat-card .stat-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:10px;}
+        .stat-card .stat-sub{font-size:12px;color:var(--muted);margin-top:6px;}
+
+        /* ── PERIOD / MONTH BUTTONS ── */
+        .period-btn{padding:7px 16px;border-radius:10px;font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;color:var(--muted);border:1px solid transparent;background:transparent;letter-spacing:.02em;}
+        .period-btn.active{background:var(--accent);color:white;border-color:var(--accent);box-shadow:0 2px 12px rgba(16,185,129,.3);}
+        .period-btn:not(.active):hover{background:var(--surface2);color:var(--text);border-color:var(--border);}
+        .month-nav-btn{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .12s;color:var(--muted);border:1px solid var(--border);background:var(--surface2);font-size:12px;}
+        .month-nav-btn:hover{background:var(--border);color:var(--text);}
+
+        /* ── QUICK START CARDS ── */
+        .quick-start-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:12px;position:relative;overflow:hidden;}
+        .quick-start-card:hover{border-color:rgba(16,185,129,.4);transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.3);}
+        @keyframes quickCardIn{from{opacity:0;transform:translateX(-8px);}to{opacity:1;transform:translateX(0);}}
+        .quick-start-card{animation:quickCardIn .25s ease-out both;}
+        .quick-start-card:nth-child(2){animation-delay:.06s;}
+        .quick-start-card:nth-child(3){animation-delay:.12s;}
+
+        /* ── IO / EMOJI / MISC ── */
+        .io-card{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:20px;transition:border-color .2s;cursor:pointer;text-align:left;}
+        .io-card:hover{border-color:var(--accent);}
+        .emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;}
+        .emoji-btn{font-size:22px;padding:6px;border-radius:8px;cursor:pointer;text-align:center;transition:background .1s;background:none;border:none;}
+        .emoji-btn:hover{background:var(--surface2);}
+
+        /* ── AUTOSAVE ── */
+        @keyframes savePulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+        .autosave-dot{width:6px;height:6px;border-radius:50%;background:#10b981;animation:savePulse 2s infinite;}
+        .autosave-dot.saving{background:#f59e0b;animation:savePulse .5s infinite;}
+
+        /* ── SKELETON LOADER ── */
+        @keyframes shimmer{0%{background-position:-600px 0;}100%{background-position:600px 0;}}
+        .skeleton{background:linear-gradient(90deg,var(--surface2) 25%,var(--border) 50%,var(--surface2) 75%);background-size:600px 100%;animation:shimmer 1.5s infinite;border-radius:8px;}
+        .skeleton-row{display:flex;gap:12px;padding:16px 0;border-bottom:1px solid var(--border);}
+        .skeleton-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;}
+
+        /* ── UNDO TOAST BUTTON ── */
+        .undo-btn{background:rgba(255,255,255,.15);border:none;color:white;padding:4px 10px;border-radius:8px;font-size:11px;cursor:pointer;font-weight:600;transition:background .15s;}
+        .undo-btn:hover{background:rgba(255,255,255,.25);}
+
+        /* ── INSTALL BANNER ── */
+        #install-banner{display:none;}
+        #install-banner.visible{display:flex;}
+        @keyframes bannerIn{from{transform:translateY(-100%);opacity:0;}to{transform:translateY(0);opacity:1;}}
+        #install-banner.visible{animation:bannerIn .3s ease-out;}
+
+        /* ── VIRTUAL SCROLL TABLE ── */
+        #entries-table-wrapper{overflow-y:auto;max-height:600px;position:relative;}
+        #entries-sentinel{height:1px;visibility:hidden;}
+    </style>
+</head>
+<body>
+
+<!-- ── PWA INSTALL BANNER ── -->
+<div id="install-banner" class="fixed top-0 left-0 right-0 z-[99999] items-center justify-between px-5 py-3 text-sm font-medium"
+     style="background:linear-gradient(90deg,#064e3b,#065f46);border-bottom:1px solid rgba(16,185,129,.3)">
+    <div class="flex items-center gap-x-3">
+        <div class="w-7 h-7 bg-emerald-500 rounded-lg flex items-center justify-center font-bold text-sm">T</div>
+        <span>Instala Toggle Track para usarlo offline</span>
+    </div>
+    <div class="flex items-center gap-x-2">
+        <button id="install-btn" class="px-4 py-1.5 bg-emerald-500 hover:bg-emerald-400 rounded-xl text-xs font-semibold transition-colors">Instalar</button>
+        <button onclick="UI.dismissInstall()" class="text-emerald-300 hover:text-white text-xs px-2" aria-label="Cerrar">×</button>
+    </div>
+</div>
+
+<!-- ── FOCUS MODE OVERLAY ── -->
+<div id="focus-overlay" role="dialog" aria-modal="true" aria-label="Modo Focus">
+    <div class="text-center px-6 max-w-sm w-full">
+        <div class="mb-12">
+            <div class="focus-ring w-32 h-32 rounded-full border-2 mx-auto mb-8 flex items-center justify-center" style="border-color:rgba(16,185,129,.3)">
+                <div class="w-20 h-20 rounded-full border-2 flex items-center justify-center" style="border-color:rgba(16,185,129,.5)">
+                    <i class="fa-solid fa-leaf text-3xl" style="color:var(--accent)"></i>
+                </div>
+            </div>
+            <p id="focus-project-label" class="text-sm text-emerald-400 font-medium mb-2">Enfocado en</p>
+            <h2 id="focus-task-name" class="text-2xl font-semibold mb-1">Modo Focus</h2>
+        </div>
+        <div id="focus-timer-display" class="mono text-8xl font-medium text-emerald-400 mb-10 tracking-tight ticking"
+             role="timer" aria-live="off" data-timer-display>00:00:00</div>
+        <div class="flex gap-4">
+            <button onclick="Timer.togglePause()" id="focus-pause-btn"
+                class="flex-1 py-4 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 transition-all"
+                style="background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.3);color:#10b981">
+                <i class="fa-solid fa-pause"></i> Pausar
+            </button>
+            <button onclick="Timer.stopFocus()"
+                class="flex-1 py-4 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 transition-all"
+                style="background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:#f87171">
+                <i class="fa-solid fa-stop"></i> Finalizar
+            </button>
+        </div>
+        <p class="text-xs mt-6" style="color:var(--muted)">Toca Finalizar para guardar la sesión</p>
+    </div>
+</div>
+
+<!-- ── CONFIRM DIALOG ── -->
+<div id="confirm-dialog" class="hidden fixed inset-0 items-center justify-center z-[99998] px-4" style="background:rgba(0,0,0,.8)"
+     role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal card w-full max-w-sm p-6">
+        <div class="flex items-center gap-x-3 mb-4">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background:rgba(239,68,68,.15)">
+                <i class="fa-solid fa-triangle-exclamation text-red-400"></i>
+            </div>
+            <h3 id="confirm-title" class="font-semibold text-base">Confirmar</h3>
+        </div>
+        <p id="confirm-message" class="text-sm text-gray-400 mb-6">¿Estás seguro?</p>
+        <div class="flex gap-x-3">
+            <button id="confirm-cancel" class="flex-1 py-3 border rounded-xl text-gray-400 hover:text-white text-sm transition-colors" style="border-color:var(--border)">Cancelar</button>
+            <button id="confirm-ok" class="flex-1 py-3 bg-red-500 hover:bg-red-600 rounded-xl text-white text-sm font-medium transition-colors">Eliminar</button>
+        </div>
+    </div>
+</div>
+
+<!-- ── NAVBAR ── -->
+<header>
+<nav style="background:#0d1117;border-bottom:1px solid var(--border)" class="px-6 py-3 flex items-center justify-between sticky top-0 z-50" aria-label="Navegación principal">
+    <div class="flex items-center gap-x-6">
+        <div class="flex items-center gap-x-2.5">
+            <div class="w-8 h-8 bg-emerald-500 rounded-xl flex items-center justify-center font-bold text-lg shadow-lg shadow-emerald-500/20">T</div>
+            <span class="text-xl font-semibold tracking-tight">Toggle Track</span>
+        </div>
+        <div class="relative hide-mobile">
+            <label for="search-input" class="sr-only">Buscar entradas y proyectos</label>
+            <input id="search-input" type="search" placeholder="Buscar entradas, proyectos..."
+                style="background:var(--surface2);border:1px solid var(--border)"
+                class="focus:border-emerald-500 rounded-xl pl-9 pr-4 py-2 w-64 text-sm focus:outline-none transition-colors">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-500 text-xs"></i>
+        </div>
+    </div>
+    <div class="flex items-center gap-x-3">
+        <div onclick="Nav.go(1)"
+             style="background:var(--surface2);border:1px solid var(--border)"
+             class="hide-mobile flex items-center rounded-2xl px-4 py-1.5 cursor-pointer transition-all"
+             id="top-timer-container" role="button" tabindex="0" aria-label="Panel del timer"
+             onkeypress="if(event.key==='Enter')Nav.go(1)">
+            <div class="flex items-center gap-x-3">
+                <div id="top-timer-project" class="text-xs bg-emerald-900/40 text-emerald-400 px-2.5 py-1 rounded-lg font-medium whitespace-nowrap">Sin proyecto</div>
+                <input id="top-description" type="text" placeholder="¿Qué estás haciendo?"
+                    class="bg-transparent text-sm focus:outline-none w-36 placeholder:text-gray-500"
+                    onclick="event.stopPropagation()"
+                    onkeypress="if(event.key==='Enter')Timer.toggle()">
+                <div id="top-timer-time" class="mono text-lg font-medium text-emerald-400 w-20 text-right"
+                     role="timer" data-timer-display>00:00:00</div>
+            </div>
+            <button onclick="event.stopPropagation();Timer.toggle();"
+                    id="top-start-btn"
+                    class="ml-3 w-8 h-8 bg-emerald-500 hover:bg-emerald-600 rounded-xl flex items-center justify-center text-white shadow-md shadow-emerald-500/20 transition-all"
+                    aria-label="Iniciar o detener timer">
+                <i id="top-timer-icon" class="fa-solid fa-play text-sm"></i>
+            </button>
+        </div>
+        <button onclick="Timer.enterFocusMode()" title="Modo Focus (F)"
+            class="hide-mobile w-9 h-9 rounded-xl flex items-center justify-center transition-all hover:bg-emerald-900/30"
+            style="border:1px solid var(--border);color:var(--accent)" aria-label="Activar modo Focus">
+            <i class="fa-solid fa-leaf text-sm"></i>
+        </button>
+        <div class="hide-mobile flex items-center gap-x-1.5" title="Guardado automático">
+            <div id="autosave-dot" class="autosave-dot"></div>
+            <span id="autosave-label" class="text-xs text-gray-600">Guardado</span>
+        </div>
+        <div class="flex items-center gap-x-3 cursor-pointer" onclick="App.showUserMenu()" role="button" tabindex="0">
+            <div class="text-right hide-mobile">
+                <p class="text-sm font-medium">Usuario Demo</p>
+                <p class="text-emerald-400 text-xs">Premium ✦</p>
+            </div>
+            <div class="w-8 h-8 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-xl flex items-center justify-center text-white font-bold text-sm">TT</div>
+        </div>
+    </div>
+</nav>
+</header>
+
+<div class="flex" style="height:calc(100dvh - 57px)">
+    <!-- ── SIDEBAR ── -->
+    <aside id="desktop-sidebar" style="width:220px;background:#0d1117;border-right:1px solid var(--border)" class="p-3 flex flex-col shrink-0">
+        <nav class="flex-1 space-y-0.5">
+            <a onclick="Nav.go(0)" class="sidebar-link active flex items-center gap-x-3 px-4 py-2.5 text-sm font-medium" id="nav-0" role="button" tabindex="0" aria-current="page"><i class="fa-solid fa-house w-4 text-gray-400"></i><span>Dashboard</span></a>
+            <a onclick="Nav.go(1)" class="sidebar-link flex items-center gap-x-3 px-4 py-2.5 text-sm font-medium" id="nav-1" role="button" tabindex="0"><i class="fa-solid fa-clock w-4 text-gray-400"></i><span>Timer / Entradas</span></a>
+            <a onclick="Nav.go(2)" class="sidebar-link flex items-center gap-x-3 px-4 py-2.5 text-sm font-medium" id="nav-2" role="button" tabindex="0"><i class="fa-solid fa-chart-pie w-4 text-gray-400"></i><span>Reportes</span></a>
+            <a onclick="Nav.go(3)" class="sidebar-link flex items-center gap-x-3 px-4 py-2.5 text-sm font-medium" id="nav-3" role="button" tabindex="0"><i class="fa-solid fa-folder w-4 text-gray-400"></i><span>Proyectos</span></a>
+            <a onclick="Nav.go(4)" class="sidebar-link flex items-center gap-x-3 px-4 py-2.5 text-sm font-medium" id="nav-4" role="button" tabindex="0"><i class="fa-solid fa-users w-4 text-gray-400"></i><span>Clientes</span></a>
+            <a onclick="Nav.go(5)" class="sidebar-link flex items-center gap-x-3 px-4 py-2.5 text-sm font-medium" id="nav-5" role="button" tabindex="0"><i class="fa-solid fa-bullseye w-4 text-gray-400"></i><span>Goals</span></a>
+            <a onclick="Nav.go(6)" class="sidebar-link flex items-center gap-x-3 px-4 py-2.5 text-sm font-medium" id="nav-6" role="button" tabindex="0"><i class="fa-solid fa-arrow-right-arrow-left w-4 text-gray-400"></i><span>Importar / Exportar</span></a>
+        </nav>
+        <div class="mt-auto border-t pt-4" style="border-color:var(--border)">
+            <button onclick="Timer.enterFocusMode()"
+                class="w-full flex items-center justify-center gap-x-2 text-emerald-400 hover:text-emerald-300 text-xs py-2.5 rounded-xl hover:bg-emerald-900/20 transition-colors mb-2 font-medium"
+                style="border:1px solid rgba(16,185,129,.2)">
+                <i class="fa-solid fa-leaf"></i> Modo Focus
+            </button>
+            <button onclick="App.clearAll()" class="w-full text-xs flex items-center justify-center gap-x-2 text-red-400 hover:text-red-300 cursor-pointer py-2 rounded-xl hover:bg-red-900/10 transition-colors border-none bg-transparent">
+                <i class="fa-solid fa-trash text-xs"></i><span>Borrar todos los datos</span>
+            </button>
+            <div class="text-[10px] text-gray-600 mt-3 text-center">Guardado en tu navegador<br>Todo offline ✦ v3.0-production</div>
+        </div>
+    </aside>
+
+    <!-- ── MAIN CONTENT ── -->
+    <main class="flex-1 overflow-auto p-8" id="main-content">
+
+        <!-- §0 DASHBOARD -->
+        <section id="section-0" class="section-panel" aria-label="Dashboard">
+            <h1 class="text-3xl font-semibold mb-1">Bienvenido de nuevo</h1>
+            <p class="text-gray-500 mb-8 text-sm">Resumen de tu actividad</p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div class="card p-5">
+                    <p class="text-emerald-400 text-xs font-medium uppercase tracking-widest mb-3">Total registrado</p>
+                    <p id="dashboard-total" class="mono text-3xl font-medium">0h 0m</p>
+                    <div class="mt-3 h-1.5 rounded-full overflow-hidden" style="background:var(--border)">
+                        <div id="dashboard-progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-700" style="width:0%"></div>
+                    </div>
+                    <p class="text-xs text-gray-500 mt-2" id="dashboard-entries-count">0 entradas</p>
+                </div>
+                <div class="card p-5">
+                    <p class="text-emerald-400 text-xs font-medium uppercase tracking-widest mb-3">Proyecto activo</p>
+                    <p id="top-project-name" class="text-xl font-semibold mt-1 truncate">—</p>
+                    <p id="top-project-hours" class="mono text-2xl text-gray-400 mt-1">0h 0m</p>
+                </div>
+                <div class="card p-5">
+                    <p class="text-emerald-400 text-xs font-medium uppercase tracking-widest mb-3">Cliente top</p>
+                    <p id="top-client-name" class="text-xl font-semibold mt-1 truncate">—</p>
+                    <p id="top-client-hours" class="mono text-2xl text-gray-400 mt-1">0h 0m</p>
+                </div>
+                <div class="card p-5">
+                    <p class="text-emerald-400 text-xs font-medium uppercase tracking-widest mb-3">Distribución</p>
+                    <canvas id="dashboard-pie" style="max-height:90px"></canvas>
+                    <p id="dashboard-pie-empty" class="text-center text-gray-600 text-xs py-6 hidden">Sin datos aún</p>
+                </div>
+            </div>
+            <div class="card p-6 mb-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-sm font-medium flex items-center gap-x-2"><i class="fa-solid fa-fire text-orange-400"></i> Actividad — últimas 15 semanas</h3>
+                    <div class="flex items-center gap-x-2 text-xs text-gray-500">
+                        <span>Menos</span>
+                        <div class="flex gap-x-1">
+                            <div class="heat-0 heatmap-cell" style="width:12px;height:12px;border-radius:2px"></div>
+                            <div class="heat-1 heatmap-cell" style="width:12px;height:12px;border-radius:2px"></div>
+                            <div class="heat-3 heatmap-cell" style="width:12px;height:12px;border-radius:2px"></div>
+                            <div class="heat-5 heatmap-cell" style="width:12px;height:12px;border-radius:2px"></div>
+                        </div>
+                        <span>Más</span>
+                    </div>
+                </div>
+                <div id="heatmap-container" class="overflow-x-auto">
+                    <div id="heatmap-grid" class="flex gap-x-1.5"></div>
+                </div>
+                <div class="flex gap-x-4 mt-3">
+                    <div class="flex gap-x-1 text-xs text-gray-500"><span id="heatmap-days-label" class="text-emerald-400 font-medium">0</span><span>días activos</span></div>
+                    <div class="flex gap-x-1 text-xs text-gray-500"><span id="heatmap-streak-label" class="text-orange-400 font-medium">0</span><span>días de racha 🔥</span></div>
+                </div>
+            </div>
+            <div id="dashboard-goals-summary" class="card p-6 mb-6 hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <p class="text-sm font-medium flex items-center gap-x-2"><i class="fa-solid fa-bullseye text-emerald-400"></i> Goals activos</p>
+                    <button onclick="Nav.go(5)" class="text-emerald-400 text-xs hover:underline">Ver todos →</button>
+                </div>
+                <div id="dashboard-goals-list" class="space-y-3"></div>
+            </div>
+            <div class="flex justify-between mb-4">
+                <h2 class="text-lg font-semibold">Entradas recientes</h2>
+                <button onclick="Nav.go(1)" class="text-emerald-400 text-xs hover:underline">Ver todas →</button>
+            </div>
+            <div id="recent-entries" class="space-y-2"></div>
+        </section>
+
+        <!-- §1 TIMER + ENTRADAS -->
+        <section id="section-1" class="section-panel hidden" aria-label="Timer y entradas">
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="text-3xl font-semibold">Timer y Entradas</h1>
+                <div class="flex gap-x-2">
+                    <button onclick="Timer.enterFocusMode()"
+                        class="flex items-center gap-x-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors hide-mobile"
+                        style="background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.3);color:#10b981">
+                        <i class="fa-solid fa-leaf"></i> Focus
+                    </button>
+                    <button onclick="Entries.openAddModal()"
+                        class="flex items-center gap-x-2 bg-emerald-500 hover:bg-emerald-600 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors shadow-lg shadow-emerald-500/20">
+                        <i class="fa-solid fa-plus"></i> Añadir
+                    </button>
+                </div>
+            </div>
+            <div id="quick-start-section" class="mb-6 hidden">
+                <p class="text-xs text-gray-500 uppercase tracking-widest mb-3 flex items-center gap-x-2">
+                    <i class="fa-solid fa-bolt text-yellow-400"></i> Inicio rápido
+                </p>
+                <div id="quick-start-cards" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+            </div>
+            <div class="card p-6 max-w-2xl mx-auto text-center mb-8">
+                <div class="grid grid-cols-2 gap-3 mb-5">
+                    <div>
+                        <label for="timer-project-select" class="text-xs text-gray-500 uppercase tracking-widest block mb-1.5">Proyecto</label>
+                        <select id="timer-project-select" style="background:var(--surface2);border:1px solid var(--border)" class="w-full text-white rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-500" onchange="Timer.syncTopProject()"></select>
+                    </div>
+                    <div>
+                        <label for="timer-client-select" class="text-xs text-gray-500 uppercase tracking-widest block mb-1.5">Cliente</label>
+                        <select id="timer-client-select" style="background:var(--surface2);border:1px solid var(--border)" class="w-full text-white rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-500"></select>
+                    </div>
+                </div>
+                <input id="timer-description" type="text" placeholder="¿Qué estás haciendo ahora?"
+                       style="background:var(--surface2);border-bottom:1px solid var(--border)"
+                       class="w-full text-center text-lg placeholder:text-gray-600 focus:outline-none py-3 mb-3 bg-transparent">
+                <div class="flex flex-wrap gap-1.5 justify-center mb-3 min-h-6" id="timer-tags-display"></div>
+                <div class="flex gap-2 justify-center mb-5">
+                    <input id="timer-tag-input" type="text" placeholder="Añadir tag (Enter)"
+                        style="background:var(--surface2);border:1px solid var(--border)"
+                        class="rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-emerald-500 w-40"
+                        onkeypress="if(event.key==='Enter'){Tags.addTimer();event.preventDefault()}">
+                    <button onclick="Tags.addTimer()" class="text-xs px-3 py-1.5 rounded-xl transition-colors" style="background:var(--surface2);border:1px solid var(--border);color:var(--accent)">+ Tag</button>
+                </div>
+                <div id="big-timer" class="mono text-7xl font-medium text-emerald-400 mb-7" role="timer" data-timer-display>00:00:00</div>
+                <div class="flex justify-center gap-x-3">
+                    <button onclick="Timer.toggle()" id="big-start-btn"
+                        class="flex-1 max-w-xs bg-emerald-500 hover:bg-emerald-600 text-white py-4 text-base rounded-xl font-semibold flex items-center justify-center gap-x-2 transition-all shadow-lg shadow-emerald-500/20">
+                        <i id="big-timer-icon" class="fa-solid fa-play"></i>
+                        <span id="big-timer-text">INICIAR</span>
+                    </button>
+                    <button onclick="Timer.save()"
+                        class="px-6 py-4 text-gray-400 hover:text-white border rounded-xl font-medium transition-colors" style="border-color:var(--border)">
+                        Guardar
+                    </button>
+                </div>
+                <p id="timer-restored-notice" class="text-xs text-emerald-400 mt-3 hidden">⚡ Timer restaurado desde última sesión</p>
+            </div>
+            <div id="popular-tags-section" class="mb-5 hidden">
+                <p class="text-xs text-gray-500 mb-2 uppercase tracking-widest">Tags populares</p>
+                <div id="popular-tags-list" class="flex flex-wrap gap-2"></div>
+            </div>
+            <!-- Filtros -->
+            <div class="flex flex-wrap gap-2 mb-4">
+                <input id="filter-search" type="search" placeholder="Filtrar descripción..."
+                    style="background:var(--surface2);border:1px solid var(--border)"
+                    class="rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-emerald-500 flex-1 min-w-36">
+                <select id="filter-project" style="background:var(--surface2);border:1px solid var(--border)" class="rounded-xl px-3 py-2 text-sm text-white focus:outline-none"></select>
+                <select id="filter-client" style="background:var(--surface2);border:1px solid var(--border)" class="rounded-xl px-3 py-2 text-sm text-white focus:outline-none"></select>
+                <select id="filter-tag" style="background:var(--surface2);border:1px solid var(--border)" class="rounded-xl px-3 py-2 text-sm text-white focus:outline-none"></select>
+            </div>
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-semibold">Historial</h2>
+                <span id="entries-count-label" class="text-xs text-gray-500"></span>
+            </div>
+            <!-- Virtual scroll table wrapper -->
+            <div id="entries-table-wrapper" class="overflow-x-auto">
+                <table class="w-full min-w-[500px]">
+                    <thead>
+                        <tr class="text-left text-xs text-gray-500 uppercase tracking-widest">
+                            <th class="pb-3 font-medium">Descripción</th>
+                            <th class="pb-3 font-medium hide-mobile">Proyecto</th>
+                            <th class="pb-3 font-medium hide-mobile">Cliente</th>
+                            <th class="pb-3 font-medium">Tags</th>
+                            <th class="pb-3 font-medium">Duración</th>
+                            <th class="pb-3 font-medium hide-mobile">Fecha</th>
+                            <th class="pb-3 w-16 text-right"><span class="sr-only">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="entries-table" class="text-sm divide-y" style="border-color:var(--border)"></tbody>
+                </table>
+                <!-- IntersectionObserver sentinel for auto load-more -->
+                <div id="entries-sentinel"></div>
+            </div>
+        </section>
+
+        <!-- §2 REPORTES -->
+        <section id="section-2" class="section-panel hidden" aria-label="Reportes">
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="text-3xl font-semibold">Reportes</h1>
+            </div>
+            <div class="card p-5 mb-6">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+                    <h3 class="text-sm font-semibold flex items-center gap-x-2"><i class="fa-solid fa-clock-rotate-left text-emerald-400"></i> Tiempo trabajado</h3>
+                    <div class="flex gap-1.5 flex-wrap" role="group" aria-label="Período">
+                        <button onclick="Stats.setPeriod('today')"      id="period-btn-today"      class="period-btn active">Hoy</button>
+                        <button onclick="Stats.setPeriod('week')"       id="period-btn-week"       class="period-btn">Esta semana</button>
+                        <button onclick="Stats.setPeriod('month')"      id="period-btn-month"      class="period-btn">Este mes</button>
+                        <button onclick="Stats.setPeriod('year')"       id="period-btn-year"       class="period-btn">Este año</button>
+                        <button onclick="Stats.setPeriod('last_week')"  id="period-btn-last_week"  class="period-btn">Sem. pasada</button>
+                        <button onclick="Stats.setPeriod('last_month')" id="period-btn-last_month" class="period-btn">Mes pasado</button>
+                    </div>
+                </div>
+                <div id="stats-period-label" class="text-xs text-gray-500 mb-4"></div>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div class="stat-card"><div class="stat-label">Total</div><div class="stat-value" id="stat-total">—</div><div class="stat-sub" id="stat-total-sub"></div></div>
+                    <div class="stat-card"><div class="stat-label">Sesiones</div><div class="stat-value" id="stat-sessions" style="color:#6366f1">—</div><div class="stat-sub" id="stat-sessions-sub"></div></div>
+                    <div class="stat-card"><div class="stat-label">Proyecto top</div><div id="stat-top-project" class="text-base font-semibold mt-1 truncate" style="color:#f59e0b">—</div><div class="stat-sub" id="stat-top-project-sub"></div></div>
+                    <div class="stat-card"><div class="stat-label">Media por día</div><div class="stat-value" id="stat-avg" style="color:#06b6d4">—</div><div class="stat-sub" id="stat-avg-sub"></div></div>
+                </div>
+                <div id="stats-breakdown" class="mt-5 space-y-2"></div>
+            </div>
+            <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
+                <h3 class="text-sm font-semibold flex items-center gap-x-2"><i class="fa-solid fa-chart-bar text-emerald-400"></i> Gráficos</h3>
+                <div class="flex items-center gap-x-3">
+                    <div class="flex items-center gap-x-2" role="group" aria-label="Navegación de mes">
+                        <button class="month-nav-btn" onclick="Reports.navigateMonth(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                        <span id="report-month-label" class="text-sm font-medium w-32 text-center"></span>
+                        <button class="month-nav-btn" onclick="Reports.navigateMonth(1)"><i class="fa-solid fa-chevron-right"></i></button>
+                        <button onclick="Reports.goCurrentMonth()" class="text-xs px-3 py-1.5 rounded-lg font-medium transition-all" style="background:var(--surface2);border:1px solid var(--border);color:var(--accent)">Hoy</button>
+                    </div>
+                    <div class="flex items-center gap-x-1" style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:3px">
+                        <button onclick="Reports.setUnit('hours')"   id="unit-btn-hours"   class="report-unit-btn active-unit px-3 py-1.5 rounded-lg text-xs font-medium">Horas</button>
+                        <button onclick="Reports.setUnit('minutes')" id="unit-btn-minutes" class="report-unit-btn px-3 py-1.5 rounded-lg text-xs font-medium text-gray-400">Min</button>
+                        <button onclick="Reports.setUnit('days')"    id="unit-btn-days"    class="report-unit-btn px-3 py-1.5 rounded-lg text-xs font-medium text-gray-400">Días</button>
+                    </div>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                <div class="card p-6">
+                    <h3 class="font-medium text-sm mb-4 text-gray-300" id="report-bar-title">Tiempo por proyecto</h3>
+                    <canvas id="report-bar" height="130"></canvas>
+                    <p id="report-bar-empty" class="text-center text-gray-500 text-sm py-8 hidden">Sin datos en este mes</p>
+                </div>
+                <div class="card p-6">
+                    <h3 class="font-medium text-sm mb-4 text-gray-300">Tiempo por cliente</h3>
+                    <canvas id="report-pie" height="130"></canvas>
+                    <p id="report-pie-empty" class="text-center text-gray-500 text-sm py-8 hidden">Sin datos de clientes</p>
+                </div>
+            </div>
+            <div class="card p-6 mb-6">
+                <h3 class="font-medium text-sm mb-4 text-gray-300">Tiempo por tag</h3>
+                <canvas id="report-tags" height="70"></canvas>
+                <p id="report-tags-empty" class="text-center text-gray-500 text-sm py-6 hidden">Sin tags registrados en este mes</p>
+            </div>
+            <div class="card p-6">
+                <h3 class="font-medium text-sm mb-5 text-gray-300">Exportar reporte</h3>
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <button onclick="IO.exportCSV()"  class="io-card"><i class="fa-solid fa-file-csv text-2xl mb-3 text-emerald-400 block"></i><p class="font-medium text-sm">CSV</p><p class="text-xs text-gray-500 mt-1">Para Excel / Sheets</p></button>
+                    <button onclick="IO.exportJSON()" class="io-card"><i class="fa-solid fa-file-code text-2xl mb-3 text-blue-400 block"></i><p class="font-medium text-sm">JSON</p><p class="text-xs text-gray-500 mt-1">Para integraciones</p></button>
+                    <button onclick="Nav.go(6)"       class="io-card"><i class="fa-solid fa-arrow-right-arrow-left text-2xl mb-3 text-purple-400 block"></i><p class="font-medium text-sm">Import / Export</p><p class="text-xs text-gray-500 mt-1">Sync entre dispositivos</p></button>
+                </div>
+            </div>
+        </section>
+
+        <!-- §3 PROYECTOS -->
+        <section id="section-3" class="section-panel hidden" aria-label="Proyectos">
+            <div class="flex justify-between mb-6">
+                <h1 class="text-3xl font-semibold">Proyectos</h1>
+                <button onclick="Projects.openModal(null)" class="bg-white text-gray-900 px-5 py-2.5 rounded-xl font-medium flex items-center gap-x-2 text-sm hover:bg-gray-100 transition-colors"><i class="fa-solid fa-plus"></i> Nuevo</button>
+            </div>
+            <div id="projects-grid" class="grid grid-cols-1 md:grid-cols-3 gap-5"></div>
+        </section>
+
+        <!-- §4 CLIENTES -->
+        <section id="section-4" class="section-panel hidden" aria-label="Clientes">
+            <div class="flex justify-between mb-6">
+                <h1 class="text-3xl font-semibold">Clientes</h1>
+                <button onclick="Clients.openModal(null)" class="flex items-center gap-x-2 text-sm px-5 py-2.5 rounded-xl font-medium transition-colors" style="background:var(--surface2);border:1px solid var(--border)"><i class="fa-solid fa-user-plus"></i> Nuevo</button>
+            </div>
+            <div id="clients-list" class="space-y-3"></div>
+        </section>
+
+        <!-- §5 GOALS -->
+        <section id="section-5" class="section-panel hidden" aria-label="Goals">
+            <div class="flex justify-between items-center mb-2">
+                <h1 class="text-3xl font-semibold">Goals</h1>
+                <button onclick="Goals.openModal(null)" class="bg-emerald-500 hover:bg-emerald-600 px-5 py-2.5 rounded-xl font-medium text-sm flex items-center gap-x-2 transition-colors shadow-lg shadow-emerald-500/20"><i class="fa-solid fa-plus"></i> Nuevo goal</button>
+            </div>
+            <p class="text-gray-500 text-sm mb-8">Define objetivos y mantén tu racha de productividad 🔥</p>
+            <div id="global-streak-card" class="card p-5 mb-6 hidden">
+                <div class="flex items-center gap-x-4">
+                    <div class="text-4xl" id="streak-emoji">🔥</div>
+                    <div><p class="text-2xl font-bold mono" id="streak-count">0</p><p class="text-sm text-gray-400">días de racha activa</p></div>
+                    <div class="ml-auto text-right"><p class="text-xs text-gray-500">Mejor racha</p><p class="mono text-lg font-medium text-emerald-400" id="best-streak">0</p></div>
+                </div>
+            </div>
+            <div id="goals-list" class="space-y-4"></div>
+            <div id="goals-empty" class="hidden text-center py-20">
+                <div class="text-5xl mb-4">🎯</div>
+                <p class="text-gray-400 font-medium">No tienes goals aún</p>
+                <p class="text-gray-600 text-sm mt-1">Crea uno para visualizar tu progreso</p>
+                <button onclick="Goals.openModal(null)" class="mt-6 bg-emerald-500 hover:bg-emerald-600 px-6 py-3 rounded-xl text-sm font-medium transition-colors">Crear mi primer goal</button>
+            </div>
+        </section>
+
+        <!-- §6 IMPORT/EXPORT -->
+        <section id="section-6" class="section-panel hidden" aria-label="Importar y exportar">
+            <h1 class="text-3xl font-semibold mb-2">Importar / Exportar</h1>
+            <p class="text-gray-500 text-sm mb-8">Sincroniza tus datos entre iPhone, iPad y ordenador</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                <div class="card p-6">
+                    <div class="flex items-center gap-x-3 mb-5"><div class="w-10 h-10 rounded-xl flex items-center justify-center text-xl" style="background:rgba(16,185,129,.15)">📤</div><div><h3 class="font-semibold">Exportar datos</h3><p class="text-xs text-gray-500">Guarda una copia de seguridad</p></div></div>
+                    <p class="text-sm text-gray-400 mb-5">Exporta todos tus datos en un archivo JSON.</p>
+                    <button onclick="IO.exportFullBackup()" class="w-full py-3.5 rounded-xl font-semibold text-sm transition-all" style="background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.3);color:#10b981"><i class="fa-solid fa-download mr-2"></i> Descargar backup completo</button>
+                    <div class="mt-3 grid grid-cols-2 gap-3">
+                        <button onclick="IO.exportCSV()"  class="py-2.5 rounded-xl text-xs font-medium transition-all" style="background:var(--surface2);border:1px solid var(--border);color:var(--muted)"><i class="fa-solid fa-file-csv mr-1 text-emerald-400"></i> CSV</button>
+                        <button onclick="IO.exportJSON()" class="py-2.5 rounded-xl text-xs font-medium transition-all" style="background:var(--surface2);border:1px solid var(--border);color:var(--muted)"><i class="fa-solid fa-file-code mr-1 text-blue-400"></i> JSON</button>
+                    </div>
+                </div>
+                <div class="card p-6">
+                    <div class="flex items-center gap-x-3 mb-5"><div class="w-10 h-10 rounded-xl flex items-center justify-center text-xl" style="background:rgba(99,102,241,.15)">📥</div><div><h3 class="font-semibold">Importar datos</h3><p class="text-xs text-gray-500">Restaurar desde backup</p></div></div>
+                    <p class="text-sm text-gray-400 mb-5">Importa un backup JSON. Se añadirán los datos sin duplicados.</p>
+                    <label class="block w-full py-3.5 rounded-xl font-semibold text-sm text-center cursor-pointer transition-all" style="background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.3);color:#a5b4fc">
+                        <i class="fa-solid fa-upload mr-2"></i> Seleccionar archivo .json
+                        <input type="file" accept=".json" class="sr-only" onchange="IO.importBackup(event)">
+                    </label>
+                    <p class="text-xs text-gray-600 mt-3 text-center">Solo archivos exportados por Toggle Track</p>
+                </div>
+            </div>
+            <div class="card p-6">
+                <h3 class="font-medium mb-4 flex items-center gap-x-2"><i class="fa-solid fa-mobile-screen text-emerald-400"></i> Cómo usar en iPhone / iPad</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="rounded-xl p-4" style="background:var(--surface2)"><div class="text-2xl mb-2">📱</div><p class="text-sm font-medium mb-1">1. Añadir a inicio</p><p class="text-xs text-gray-500">En Safari, pulsa compartir y "Añadir a pantalla de inicio".</p></div>
+                    <div class="rounded-xl p-4" style="background:var(--surface2)"><div class="text-2xl mb-2">💾</div><p class="text-sm font-medium mb-1">2. Exportar en PC</p><p class="text-xs text-gray-500">Descarga el backup completo y guárdalo en iCloud Drive.</p></div>
+                    <div class="rounded-xl p-4" style="background:var(--surface2)"><div class="text-2xl mb-2">✅</div><p class="text-sm font-medium mb-1">3. Importar en iPhone</p><p class="text-xs text-gray-500">Abre Toggle Track en Safari y selecciona el archivo desde iCloud Drive.</p></div>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<!-- ── MOBILE NAV ── -->
+<nav id="mobile-nav" aria-label="Navegación móvil">
+    <button onclick="Nav.go(0)"  class="mobile-nav-btn active" id="mob-nav-0"><i class="fa-solid fa-house"></i><span>Inicio</span></button>
+    <button onclick="Nav.go(1)"  class="mobile-nav-btn" id="mob-nav-1"><i class="fa-solid fa-clock"></i><span>Timer</span></button>
+    <button onclick="Timer.enterFocusMode()" class="mobile-nav-btn" style="color:var(--accent)"><i class="fa-solid fa-leaf"></i><span>Focus</span></button>
+    <button onclick="Nav.go(2)"  class="mobile-nav-btn" id="mob-nav-2"><i class="fa-solid fa-chart-pie"></i><span>Reportes</span></button>
+    <button onclick="Nav.go(5)"  class="mobile-nav-btn" id="mob-nav-5"><i class="fa-solid fa-bullseye"></i><span>Goals</span></button>
+</nav>
+
+<!-- ── MODALS ── -->
+<div id="modal-backdrop" class="hidden fixed inset-0 items-center justify-center z-[9999] px-4" style="background:rgba(0,0,0,.75)" role="dialog" aria-modal="true" onclick="if(event.target.id==='modal-backdrop')Modal.hide('modal-backdrop')">
+    <div onclick="event.stopPropagation()" class="modal card w-full max-w-lg p-6 md:p-8">
+        <h2 id="modal-title" class="text-xl font-semibold mb-6">Nueva entrada</h2>
+        <input type="hidden" id="modal-edit-id">
+        <div class="space-y-4">
+            <div><label for="modal-desc" class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Descripción</label><input id="modal-desc" type="text" style="background:var(--surface2);border:1px solid var(--border)" class="w-full rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500 text-sm transition-colors"></div>
+            <div class="grid grid-cols-2 gap-4">
+                <div><label for="modal-project" class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Proyecto</label><select id="modal-project" style="background:var(--surface2);border:1px solid var(--border)" class="w-full text-white rounded-xl px-4 py-3 text-sm focus:outline-none"></select></div>
+                <div><label for="modal-client" class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Cliente</label><select id="modal-client" style="background:var(--surface2);border:1px solid var(--border)" class="w-full text-white rounded-xl px-4 py-3 text-sm focus:outline-none"></select></div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div><label for="modal-duration" class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Duración (minutos)</label><input id="modal-duration" type="number" min="1" value="60" style="background:var(--surface2);border:1px solid var(--border)" class="w-full rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500 text-sm transition-colors"></div>
+                <div><label for="modal-date" class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Fecha</label><input id="modal-date" type="date" style="background:var(--surface2);border:1px solid var(--border)" class="w-full text-white rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500 text-sm"></div>
+            </div>
+            <div>
+                <label class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Tags</label>
+                <div class="flex flex-wrap gap-1.5 mb-2" id="modal-tags-display"></div>
+                <div class="flex gap-2">
+                    <input id="modal-tag-input" type="text" placeholder="Añadir tag..."
+                        style="background:var(--surface2);border:1px solid var(--border)"
+                        class="flex-1 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500"
+                        onkeypress="if(event.key==='Enter'){Tags.addModal();event.preventDefault()}">
+                    <button onclick="Tags.addModal()" class="px-3 py-2 rounded-xl text-xs" style="background:var(--surface2);border:1px solid var(--border);color:var(--accent)">+ Tag</button>
+                </div>
+            </div>
+            <div class="flex gap-x-3 pt-2">
+                <button onclick="Modal.hide('modal-backdrop')" class="flex-1 py-3 border rounded-xl text-gray-400 hover:text-white transition-colors text-sm" style="border-color:var(--border)">Cancelar</button>
+                <button onclick="Entries.saveFromModal()" class="flex-1 py-3 bg-emerald-500 hover:bg-emerald-600 rounded-xl text-white text-sm font-medium transition-colors">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="goal-modal-backdrop" class="hidden fixed inset-0 items-center justify-center z-[9999] px-4" style="background:rgba(0,0,0,.75)" role="dialog" aria-modal="true" onclick="if(event.target.id==='goal-modal-backdrop')Modal.hide('goal-modal-backdrop')">
+    <div onclick="event.stopPropagation()" class="modal card w-full max-w-md p-6 md:p-8">
+        <h2 id="goal-modal-title" class="text-xl font-semibold mb-6">Nuevo goal</h2>
+        <input type="hidden" id="goal-edit-id">
+        <div class="space-y-4">
+            <div><label for="goal-name" class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Nombre</label><input id="goal-name" type="text" placeholder="ej: 20 horas esta semana" style="background:var(--surface2);border:1px solid var(--border)" class="w-full rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500 text-sm"></div>
+            <div class="grid grid-cols-2 gap-4">
+                <div><label for="goal-hours" class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Horas objetivo</label><input id="goal-hours" type="number" min="1" value="20" style="background:var(--surface2);border:1px solid var(--border)" class="w-full rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500 text-sm"></div>
+                <div><label for="goal-period" class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Período</label><select id="goal-period" style="background:var(--surface2);border:1px solid var(--border)" class="w-full text-white rounded-xl px-4 py-3 text-sm focus:outline-none" onchange="Goals.toggleCustomDates()"><option value="week">Esta semana</option><option value="month">Este mes</option><option value="every_week">Cada semana ♻️</option><option value="every_month">Cada mes ♻️</option><option value="custom">Personalizado</option></select></div>
+            </div>
+            <div id="goal-custom-dates" class="grid grid-cols-2 gap-4 hidden">
+                <div><label for="goal-date-from" class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Desde</label><input id="goal-date-from" type="date" style="background:var(--surface2);border:1px solid var(--border)" class="w-full text-white rounded-xl px-4 py-3 text-sm focus:outline-none"></div>
+                <div><label for="goal-date-to" class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Hasta</label><input id="goal-date-to" type="date" style="background:var(--surface2);border:1px solid var(--border)" class="w-full text-white rounded-xl px-4 py-3 text-sm focus:outline-none"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div><label for="goal-project" class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Proyecto (opcional)</label><select id="goal-project" style="background:var(--surface2);border:1px solid var(--border)" class="w-full text-white rounded-xl px-4 py-3 text-sm focus:outline-none"></select></div>
+                <div><label for="goal-client" class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Cliente (opcional)</label><select id="goal-client" style="background:var(--surface2);border:1px solid var(--border)" class="w-full text-white rounded-xl px-4 py-3 text-sm focus:outline-none"></select></div>
+            </div>
+            <div class="flex gap-x-3 pt-2">
+                <button onclick="Modal.hide('goal-modal-backdrop')" class="flex-1 py-3 border rounded-xl text-gray-400 hover:text-white transition-colors text-sm" style="border-color:var(--border)">Cancelar</button>
+                <button onclick="Goals.save()" class="flex-1 py-3 bg-emerald-500 hover:bg-emerald-600 rounded-xl text-white text-sm font-medium transition-colors">Guardar goal</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="project-modal-backdrop" class="hidden fixed inset-0 items-center justify-center z-[9999] px-4" style="background:rgba(0,0,0,.75)" role="dialog" aria-modal="true" onclick="if(event.target.id==='project-modal-backdrop')Modal.hide('project-modal-backdrop')">
+    <div onclick="event.stopPropagation()" class="modal card w-full max-w-sm p-6 md:p-8">
+        <h2 id="project-modal-title" class="text-xl font-semibold mb-6">Nuevo proyecto</h2>
+        <input type="hidden" id="project-edit-id">
+        <div class="space-y-4">
+            <div><label for="project-name-input" class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Nombre</label><input id="project-name-input" type="text" placeholder="Mi proyecto" style="background:var(--surface2);border:1px solid var(--border)" class="w-full rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500 text-sm"></div>
+            <div>
+                <label class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Color</label>
+                <div class="flex flex-wrap gap-2 mb-3" id="color-swatches" role="radiogroup"></div>
+                <div class="flex items-center gap-x-3">
+                    <input id="project-color-custom" type="color" value="#10b981" class="w-10 h-10 rounded-lg cursor-pointer" oninput="Projects.selectCustomColor(this.value)">
+                    <span class="text-xs text-gray-500">Color personalizado</span>
+                </div>
+            </div>
+            <div class="flex gap-x-3 pt-2">
+                <button onclick="Modal.hide('project-modal-backdrop')" class="flex-1 py-3 border rounded-xl text-gray-400 hover:text-white transition-colors text-sm" style="border-color:var(--border)">Cancelar</button>
+                <button onclick="Projects.save()" class="flex-1 py-3 bg-emerald-500 hover:bg-emerald-600 rounded-xl text-white text-sm font-medium transition-colors">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="client-modal-backdrop" class="hidden fixed inset-0 items-center justify-center z-[9999] px-4" style="background:rgba(0,0,0,.75)" role="dialog" aria-modal="true" onclick="if(event.target.id==='client-modal-backdrop')Modal.hide('client-modal-backdrop')">
+    <div onclick="event.stopPropagation()" class="modal card w-full max-w-sm p-6 md:p-8">
+        <h2 id="client-modal-title" class="text-xl font-semibold mb-6">Nuevo cliente</h2>
+        <input type="hidden" id="client-edit-id">
+        <div class="space-y-4">
+            <div><label for="client-name-input" class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Nombre</label><input id="client-name-input" type="text" placeholder="Nombre del cliente" style="background:var(--surface2);border:1px solid var(--border)" class="w-full rounded-xl px-4 py-3 focus:outline-none focus:border-emerald-500 text-sm"></div>
+            <div>
+                <label class="text-xs uppercase tracking-widest text-gray-500 block mb-2">Emoji / Icono</label>
+                <div class="flex items-center gap-x-3 mb-3">
+                    <div id="client-emoji-preview" class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl" style="background:var(--surface2);border:1px solid var(--border)">👔</div>
+                    <p class="text-xs text-gray-500">Selecciona un emoji</p>
+                </div>
+                <div class="emoji-grid" id="emoji-grid" role="radiogroup"></div>
+            </div>
+            <div class="flex gap-x-3 pt-2">
+                <button onclick="Modal.hide('client-modal-backdrop')" class="flex-1 py-3 border rounded-xl text-gray-400 hover:text-white transition-colors text-sm" style="border-color:var(--border)">Cancelar</button>
+                <button onclick="Clients.save()" class="flex-1 py-3 bg-emerald-500 hover:bg-emerald-600 rounded-xl text-white text-sm font-medium transition-colors">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── TOAST ── -->
+<div id="toast"
+     class="fixed bottom-24 right-4 md:bottom-6 md:right-6 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-x-3 z-[9999] text-sm font-medium cursor-pointer"
+     style="background:#10b981" role="alert" aria-live="assertive" onclick="Toast.hide()">
+    <i id="toast-icon" class="fa-solid fa-check-circle"></i>
+    <span id="toast-text"></span>
+    <button id="toast-undo-btn" class="undo-btn hidden ml-2" onclick="event.stopPropagation();UndoRedo.undo()">Deshacer</button>
+</div>
+
+<script>
+'use strict';
+
+/* ══════════════════════════════════════════════════════
+ * CONSTANTS
+ * ══════════════════════════════════════════════════════ */
+const KEYS = {
+    entries:'tt_entries', projects:'tt_projects', clients:'tt_clients',
+    goals:'tt_goals', cleared:'tt_cleared', installDismissed:'tt_install_dismissed',
+    timerStart:'tt_timer_start', timerPausedMs:'tt_timer_paused_ms',
+    timerDesc:'tt_timer_desc', timerProject:'tt_timer_project',
+    timerClient:'tt_timer_client', timerTags:'tt_timer_tags', timerRunning:'tt_timer_running'
+};
+
+const DEFAULT_PROJECTS = [
+    {id:1,name:'Landing Page',color:'#10b981'},{id:2,name:'App Móvil',color:'#6366f1'},
+    {id:3,name:'Marketing',color:'#ec4899'},{id:4,name:'Backend API',color:'#f59e0b'}
+];
+const DEFAULT_CLIENTS = [{id:1,name:'Acme Corp',emoji:'🏢'},{id:2,name:'Startup XYZ',emoji:'🚀'}];
+const SAMPLE_ENTRIES = [
+    {id:1,description:'Diseño de hero section',project:'Landing Page',client:'Acme Corp',duration:125,date:'2026-04-27',tags:['diseño','ui']},
+    {id:2,description:'Reunión con cliente',project:'Marketing',client:'Startup XYZ',duration:45,date:'2026-04-26',tags:['reunión']},
+    {id:3,description:'Fix de bug en login',project:'App Móvil',client:'Acme Corp',duration:90,date:'2026-04-25',tags:['bug','fix']},
+    {id:4,description:'Deploy API v2',project:'Backend API',client:'Startup XYZ',duration:60,date:'2026-04-24',tags:['deploy']},
+    {id:5,description:'Optimización DB',project:'Backend API',client:'Acme Corp',duration:80,date:'2026-04-23',tags:['backend']},
+    {id:6,description:'Diseño componentes UI',project:'App Móvil',client:'Acme Corp',duration:110,date:'2026-04-22',tags:['ui','diseño']},
+    {id:7,description:'SEO y analítica',project:'Marketing',client:'Startup XYZ',duration:55,date:'2026-04-21',tags:[]},
+    {id:8,description:'API endpoints rest',project:'Backend API',client:'Acme Corp',duration:95,date:'2026-04-21',tags:['backend']},
+    {id:9,description:'Homepage responsive',project:'Landing Page',client:'Startup XYZ',duration:70,date:'2026-04-20',tags:['diseño']},
+];
+const EMOJI_LIST = ['👔','🏢','🚀','💼','🎯','🌟','💡','🔥','⚡','🎨','🛠️','🏆','💎','🌈','🤝','📱','🖥️','🎮','📸','🎵','📊','🌍','🏗️','🔬','🍀'];
+const PRESET_COLORS = ['#10b981','#6366f1','#ec4899','#f59e0b','#06b6d4','#84cc16','#f97316','#ef4444','#8b5cf6','#14b8a6','#f43f5e','#64748b'];
+const TAG_COLORS = ['#10b981','#6366f1','#ec4899','#f59e0b','#06b6d4','#84cc16','#f97316','#ef4444'];
+const MONTH_NAMES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+/* ══════════════════════════════════════════════════════
+ * UTILITIES
+ * ══════════════════════════════════════════════════════ */
+const Utils = {
+    formatTime(s){const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;},
+    fmtDuration(mins){const h=Math.floor(mins/60),m=mins%60;if(h===0)return`${m}m`;return m===0?`${h}h`:`${h}h ${m}m`;},
+    escapeHTML(str){return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');},
+    debounce(fn,d=250){let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),d);};},
+    clamp(v,mn,mx){return Math.max(mn,Math.min(mx,v));},
+    todayStr(){return new Date().toISOString().split('T')[0];},
+    el(id){return document.getElementById(id);},
+    setText(id,t){const e=this.el(id);if(e)e.textContent=t;},
+    ric(fn){if(window.requestIdleCallback)requestIdleCallback(fn,{timeout:500});else setTimeout(fn,0);}
+};
+const h = s => Utils.escapeHTML(s);
+
+/* ══════════════════════════════════════════════════════
+ * STORAGE (thin wrapper, try/catch)
+ * ══════════════════════════════════════════════════════ */
+const Storage = {
+    get(key,fb=null){try{const v=localStorage.getItem(key);return v!==null?v:fb;}catch(e){return fb;}},
+    set(key,v){try{localStorage.setItem(key,String(v));return true;}catch(e){return false;}},
+    getJSON(key,fb=null){try{const v=localStorage.getItem(key);return v?JSON.parse(v):fb;}catch(e){return fb;}},
+    setJSON(key,v){try{localStorage.setItem(key,JSON.stringify(v));return true;}catch(e){return false;}},
+    remove(key){try{localStorage.removeItem(key);}catch(e){}},
+    removeAll(keys){keys.forEach(k=>this.remove(k));}
+};
+
+/* ══════════════════════════════════════════════════════
+ * EVENT BUS
+ * ══════════════════════════════════════════════════════ */
+const EventBus = {
+    _l:{},
+    on(ev,fn){(this._l[ev]=this._l[ev]||[]).push(fn);},
+    off(ev,fn){if(this._l[ev])this._l[ev]=this._l[ev].filter(f=>f!==fn);},
+    emit(ev,data){(this._l[ev]||[]).slice().forEach(fn=>{try{fn(data);}catch(e){console.error('[TT]',e);}});}
+};
+
+/* ══════════════════════════════════════════════════════
+ * STATE — Proxy-based reactive store
+ * ══════════════════════════════════════════════════════ */
+const State = (() => {
+    const raw = { projects:[], clients:[], timeEntries:[], goals:[] };
+    let _dirty = false, _saveTimer = null;
+
+    // Chart registry lives outside Proxy
+    const charts = {};
+
+    function schedSave(){
+        _dirty = true;
+        UI.showSaving();
+        clearTimeout(_saveTimer);
+        _saveTimer = setTimeout(commit, 400);
+    }
+
+    function commit(){
+        Storage.setJSON(KEYS.entries, raw.timeEntries);
+        Storage.setJSON(KEYS.projects, raw.projects);
+        Storage.setJSON(KEYS.clients, raw.clients);
+        Storage.setJSON(KEYS.goals, raw.goals);
+        _dirty = false;
+        UI.showSaved();
+        EventBus.emit('state:saved');
+    }
+
+    // Proxy handler — intercept set on top-level array properties
+    const handler = {
+        set(target, prop, value){
+            target[prop] = value;
+            if(['projects','clients','timeEntries','goals'].includes(prop)) schedSave();
+            return true;
+        }
+    };
+
+    const proxy = new Proxy(raw, handler);
+
+    // Attach helpers directly
+    proxy.charts = charts;
+    proxy.isDirty = () => _dirty;
+    proxy.save = commit;
+
+    proxy.load = function(){
+        const wasCleared = Storage.get(KEYS.cleared)==='true';
+        raw.projects = Storage.getJSON(KEYS.projects) ?? structuredClone(DEFAULT_PROJECTS);
+        raw.clients = (Storage.getJSON(KEYS.clients) ?? structuredClone(DEFAULT_CLIENTS)).map(c=>({emoji:'👔',...c}));
+        raw.goals = Storage.getJSON(KEYS.goals) ?? [];
+        const saved = Storage.getJSON(KEYS.entries);
+        if(saved){ raw.timeEntries = saved.map(e=>({client:'',tags:[],...e})); }
+        else if(!wasCleared){ raw.timeEntries = structuredClone(SAMPLE_ENTRIES); }
+        else { raw.timeEntries = []; }
+    };
+
+    proxy.getProjectColor = function(name){
+        const p = raw.projects.find(x=>x.name===name);
+        return p ? p.color : '#6b7280';
+    };
+
+    return proxy;
+})();
+
+/* ══════════════════════════════════════════════════════
+ * UNDO / REDO (max 10 snapshots)
+ * ══════════════════════════════════════════════════════ */
+const UndoRedo = {
+    _stack:[], MAX:10,
+    push(label){
+        if(this._stack.length>=this.MAX)this._stack.shift();
+        this._stack.push({
+            label,
+            entries:structuredClone(State.timeEntries),
+            projects:structuredClone(State.projects),
+            clients:structuredClone(State.clients),
+            goals:structuredClone(State.goals)
+        });
+    },
+    undo(){
+        const snap = this._stack.pop();
+        if(!snap){Toast.show('Nada que deshacer');return;}
+        State.timeEntries = snap.entries;
+        State.projects = snap.projects;
+        State.clients = snap.clients;
+        State.goals = snap.goals;
+        State.save();
+        App.refreshAll();
+        Toast.show(`Deshecho: ${snap.label}`);
+    },
+    canUndo(){return this._stack.length>0;}
+};
+
+/* ══════════════════════════════════════════════════════
+ * UI HELPERS (autosave, PWA install)
+ * ══════════════════════════════════════════════════════ */
+const UI = {
+    _deferredPrompt:null,
+    showSaving(){
+        const dot=Utils.el('autosave-dot'), lbl=Utils.el('autosave-label');
+        dot?.classList.add('saving');
+        if(lbl)lbl.textContent='Guardando…';
+    },
+    showSaved(){
+        const dot=Utils.el('autosave-dot'), lbl=Utils.el('autosave-label');
+        dot?.classList.remove('saving');
+        if(lbl)lbl.textContent='Guardado';
+    },
+    initInstall(){
+        // Don't show banner if user previously dismissed it
+        if(Storage.get(KEYS.installDismissed)==='true') return;
+        window.addEventListener('beforeinstallprompt', e=>{
+            e.preventDefault();
+            this._deferredPrompt = e;
+            Utils.el('install-banner')?.classList.add('visible');
+            Utils.el('install-btn')?.addEventListener('click', ()=>this.installApp());
+        });
+    },
+    installApp(){
+        if(!this._deferredPrompt)return;
+        this._deferredPrompt.prompt();
+        this._deferredPrompt.userChoice.then(()=>{
+            this._deferredPrompt = null;
+            this.dismissInstall();
+        });
+    },
+    dismissInstall(){
+        // Persist dismissal so banner never shows again
+        Storage.set(KEYS.installDismissed,'true');
+        Utils.el('install-banner')?.classList.remove('visible');
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * MODAL + TOAST + CONFIRM
+ * ══════════════════════════════════════════════════════ */
+const Modal = {
+    show(id){
+        const el=Utils.el(id);if(!el)return;
+        el.classList.remove('hidden');el.classList.add('flex');
+        requestAnimationFrame(()=>el.querySelector('input:not([type=hidden]),select,textarea,button:not([disabled])')?.focus());
+    },
+    hide(id){const el=Utils.el(id);if(!el)return;el.classList.add('hidden');el.classList.remove('flex');},
+    hideAll(){['modal-backdrop','goal-modal-backdrop','project-modal-backdrop','client-modal-backdrop'].forEach(id=>this.hide(id));}
+};
+
+const Toast = {
+    _t:null,
+    show(text,showUndo=false,icon='fa-check-circle',bg='#10b981'){
+        if(this._t)clearTimeout(this._t);
+        Utils.setText('toast-text',text);
+        const iconEl=Utils.el('toast-icon'), el=Utils.el('toast'), undoBtn=Utils.el('toast-undo-btn');
+        if(iconEl)iconEl.className=`fa-solid ${icon}`;
+        if(el)el.style.background=bg;
+        if(undoBtn)undoBtn.classList.toggle('hidden',!showUndo||!UndoRedo.canUndo());
+        el?.classList.add('visible');
+        this._t=setTimeout(()=>this.hide(), showUndo?5000:3200);
+    },
+    hide(){Utils.el('toast')?.classList.remove('visible');}
+};
+
+const Confirm = {
+    _resolve:null,
+    show(title,message,okLabel='Eliminar'){
+        return new Promise(resolve=>{
+            this._resolve=resolve;
+            Utils.setText('confirm-title',title);
+            Utils.setText('confirm-message',message);
+            const okBtn=Utils.el('confirm-ok');
+            if(okBtn)okBtn.textContent=okLabel;
+            const dialog=Utils.el('confirm-dialog');
+            dialog?.classList.remove('hidden');dialog?.classList.add('flex');
+            Utils.el('confirm-cancel')?.focus();
+        });
+    },
+    _close(result){
+        const dialog=Utils.el('confirm-dialog');
+        dialog?.classList.add('hidden');dialog?.classList.remove('flex');
+        if(this._resolve){this._resolve(result);this._resolve=null;}
+    }
+};
+document.getElementById('confirm-ok')?.addEventListener('click',()=>Confirm._close(true));
+document.getElementById('confirm-cancel')?.addEventListener('click',()=>Confirm._close(false));
+
+/* ══════════════════════════════════════════════════════
+ * SKELETON HELPERS
+ * ══════════════════════════════════════════════════════ */
+const Skeleton = {
+    rows(n=3){
+        return Array.from({length:n},()=>`
+            <div class="skeleton-row">
+                <div class="skeleton flex-1" style="height:16px;max-width:40%"></div>
+                <div class="skeleton" style="height:16px;width:80px"></div>
+                <div class="skeleton" style="height:16px;width:60px"></div>
+            </div>`).join('');
+    },
+    cards(n=3){
+        return Array.from({length:n},()=>`
+            <div class="skeleton-card">
+                <div class="skeleton" style="height:12px;width:30%;margin-bottom:12px"></div>
+                <div class="skeleton" style="height:20px;width:60%;margin-bottom:8px"></div>
+                <div class="skeleton" style="height:12px;width:45%"></div>
+            </div>`).join('');
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * TIMER ENGINE
+ * ══════════════════════════════════════════════════════ */
+const Timer = {
+    _rafId:null, _paused:false, _pauseStart:null, _lastSec:-1,
+
+    get startTime(){const v=Storage.get(KEYS.timerStart);return v?parseInt(v,10):null;},
+    get pausedMs(){const v=Storage.get(KEYS.timerPausedMs);return v?parseInt(v,10):0;},
+    get isRunning(){return Storage.get(KEYS.timerRunning)==='1';},
+    get savedDesc(){return Storage.get(KEYS.timerDesc,'');},
+    get savedProject(){return Storage.get(KEYS.timerProject,'');},
+    get savedClient(){return Storage.get(KEYS.timerClient,'');},
+    get savedTags(){return Storage.getJSON(KEYS.timerTags)??[];},
+
+    elapsedSeconds(){
+        const start=this.startTime;
+        if(!start)return 0;
+        const extraPaused=this._paused&&this._pauseStart?Date.now()-this._pauseStart:0;
+        return Math.max(0,Math.floor((Date.now()-start-this.pausedMs-extraPaused)/1000));
+    },
+
+    _startLoop(){
+        if(this._rafId)cancelAnimationFrame(this._rafId);
+        this._lastSec=-1;
+        const loop=()=>{
+            if(!this.startTime||this._paused){this._rafId=null;return;}
+            const sec=this.elapsedSeconds();
+            if(sec!==this._lastSec){
+                this._lastSec=sec;
+                const fmt=Utils.formatTime(sec);
+                document.querySelectorAll('[data-timer-display]').forEach(el=>el.textContent=fmt);
+                EventBus.emit('timer:updated',{seconds:sec,formatted:fmt});
+            }
+            this._rafId=requestAnimationFrame(loop);
+        };
+        this._rafId=requestAnimationFrame(loop);
+    },
+
+    _stopLoop(){if(this._rafId){cancelAnimationFrame(this._rafId);this._rafId=null;}},
+
+    _setRunningUI(running){
+        ['big-timer-icon','top-timer-icon'].forEach(id=>{const el=Utils.el(id);if(el)el.className=running?'fa-solid fa-stop':'fa-solid fa-play';});
+        const txt=Utils.el('big-timer-text');if(txt)txt.textContent=running?'PAUSAR':'INICIAR';
+        Utils.el('top-timer-container')?.classList.toggle('timer-running',running);
+        Utils.el('big-timer')?.classList.toggle('ticking',running);
+    },
+
+    _updatePauseUI(){
+        const btn=Utils.el('focus-pause-btn'), disp=Utils.el('focus-timer-display');
+        if(btn)btn.innerHTML=this._paused?'<i class="fa-solid fa-play"></i> Continuar':'<i class="fa-solid fa-pause"></i> Pausar';
+        disp?.classList.toggle('ticking',!this._paused);
+    },
+
+    _persistState(){
+        const pSel=Utils.el('timer-project-select'), cSel=Utils.el('timer-client-select');
+        Storage.set(KEYS.timerRunning,(this._rafId||this._paused)?'1':'0');
+        Storage.set(KEYS.timerDesc,Utils.el('timer-description')?.value||'');
+        Storage.set(KEYS.timerProject,pSel?.value?(pSel.options[pSel.selectedIndex]?.text||''):'');
+        Storage.set(KEYS.timerClient,cSel?.value?(cSel.options[cSel.selectedIndex]?.text||''):'');
+        Storage.setJSON(KEYS.timerTags,Tags.timerTags);
+    },
+
+    _clearPersisted(){Storage.removeAll([KEYS.timerStart,KEYS.timerPausedMs,KEYS.timerRunning,KEYS.timerDesc,KEYS.timerProject,KEYS.timerClient,KEYS.timerTags]);},
+
+    start(){
+        if(!this.startTime){Storage.set(KEYS.timerStart,Date.now());Storage.set(KEYS.timerPausedMs,0);}
+        this._paused=false;this._startLoop();this._setRunningUI(true);this._persistState();this.syncTopProject();
+        const fpb=Utils.el('focus-pause-btn');
+        if(fpb)fpb.innerHTML='<i class="fa-solid fa-pause"></i> Pausar';
+        Utils.el('focus-timer-display')?.classList.add('ticking');
+        EventBus.emit('timer:started');
+    },
+
+    stop(){this._stopLoop();this._setRunningUI(false);this._persistState();EventBus.emit('timer:stopped');},
+    toggle(){if(this._rafId||this._paused)this.stop();else this.start();},
+
+    togglePause(){
+        if(!this.startTime)return;
+        this._paused=!this._paused;
+        if(this._paused){this._pauseStart=Date.now();this._stopLoop();}
+        else{
+            if(this._pauseStart){Storage.set(KEYS.timerPausedMs,this.pausedMs+(Date.now()-this._pauseStart));this._pauseStart=null;}
+            this._startLoop();
+        }
+        this._updatePauseUI();this._persistState();
+    },
+
+    save(){
+        if(!this.startTime){Toast.show('Inicia el timer primero ⏱️');return;}
+        this.stop();
+        const durationMinutes=Math.max(1,Math.floor(this.elapsedSeconds()/60));
+        const description=Utils.el('timer-description')?.value.trim()||'Sin descripción';
+        const pSel=Utils.el('timer-project-select'), cSel=Utils.el('timer-client-select');
+        const project=pSel?.value?(pSel.options[pSel.selectedIndex]?.text||''):'';
+        const client=cSel?.value?(cSel.options[cSel.selectedIndex]?.text||''):'';
+        UndoRedo.push('Guardar entrada');
+        State.timeEntries=[{id:Date.now(),description,project,client,duration:durationMinutes,date:Utils.todayStr(),tags:[...Tags.timerTags]},...State.timeEntries];
+        this._clearPersisted();this._paused=false;this._pauseStart=null;Tags.timerTags=[];
+        this.resetUI();App.refreshAll();Toast.show('¡Entrada guardada! ⏱️',true);
+    },
+
+    resetUI(){
+        const zero='00:00:00';
+        document.querySelectorAll('[data-timer-display]').forEach(el=>el.textContent=zero);
+        Utils.setText('top-timer-project','Sin proyecto');
+        const d=Utils.el('timer-description');if(d)d.value='';
+        const td=Utils.el('top-description');if(td)td.value='';
+        Tags.timerTags=[];Tags.renderTimer();this._setRunningUI(false);
+    },
+
+    restore(){
+        const start=this.startTime;
+        if(!start||!this.isRunning)return false;
+        Tags.timerTags=this.savedTags;
+        const d=Utils.el('timer-description');if(d&&this.savedDesc)d.value=this.savedDesc;
+        if(this.savedProject)Selects.setByText('timer-project-select',this.savedProject);
+        if(this.savedClient)Selects.setByText('timer-client-select',this.savedClient);
+        Tags.renderTimer();this._startLoop();this._setRunningUI(true);this.syncTopProject();
+        const notice=Utils.el('timer-restored-notice');
+        notice?.classList.remove('hidden');setTimeout(()=>notice?.classList.add('hidden'),4000);
+        return true;
+    },
+
+    syncTopProject(){
+        const pSel=Utils.el('timer-project-select');
+        const txt=pSel?.value?(pSel.options[pSel.selectedIndex]?.text||'Sin proyecto'):'Sin proyecto';
+        Utils.setText('top-timer-project',txt);
+    },
+
+    enterFocusMode(){
+        const desc=Utils.el('timer-description')?.value.trim()||'Sesión de trabajo';
+        const pSel=Utils.el('timer-project-select');
+        const proj=pSel?.value?(pSel.options[pSel.selectedIndex]?.text||'Sin proyecto'):'Sin proyecto';
+        Utils.setText('focus-task-name',desc);Utils.setText('focus-project-label',proj);
+        if(!this._rafId&&!this._paused)this.start();
+        Utils.el('focus-overlay').classList.add('visible');
+        const fmt=Utils.formatTime(this.elapsedSeconds());
+        document.querySelectorAll('[data-timer-display]').forEach(el=>el.textContent=fmt);
+    },
+
+    stopFocus(){Utils.el('focus-overlay').classList.remove('visible');this.save();},
+    onPageVisible(){if(!document.hidden&&this.startTime&&!this._paused&&!this._rafId)this._startLoop();}
+};
+
+/* ══════════════════════════════════════════════════════
+ * TAGS
+ * ══════════════════════════════════════════════════════ */
+const Tags = {
+    timerTags:[], modalTags:[],
+    color(tag){let h=0;for(let i=0;i<tag.length;i++)h=tag.charCodeAt(i)+((h<<5)-h);return TAG_COLORS[Math.abs(h)%TAG_COLORS.length];},
+    tagHTML(tag,rm=null){
+        const c=this.color(tag);
+        const r=rm?`<span style="opacity:.6;font-size:10px;margin-left:2px;cursor:pointer" onclick="${rm}">×</span>`:'';
+        return`<span class="tag${rm?' clickable':''}" style="color:${c};border-color:${c}33;background:${c}18">#${h(tag)}${r}</span>`;
+    },
+    _norm(v){return v.trim().toLowerCase().replace(/\s+/g,'-');},
+    addTimer(){const input=Utils.el('timer-tag-input');const v=this._norm(input.value);if(!v||this.timerTags.includes(v)){input.value='';return;}this.timerTags.push(v);input.value='';this.renderTimer();},
+    removeTimer(tag){this.timerTags=this.timerTags.filter(t=>t!==tag);this.renderTimer();},
+    renderTimer(){const el=Utils.el('timer-tags-display');if(el)el.innerHTML=this.timerTags.map(t=>this.tagHTML(t,`Tags.removeTimer('${t}')`)).join('');},
+    addModal(){const input=Utils.el('modal-tag-input');const v=this._norm(input.value);if(!v||this.modalTags.includes(v)){input.value='';return;}this.modalTags.push(v);input.value='';this.renderModal();},
+    removeModal(tag){this.modalTags=this.modalTags.filter(t=>t!==tag);this.renderModal();},
+    renderModal(){const el=Utils.el('modal-tags-display');if(el)el.innerHTML=this.modalTags.map(t=>this.tagHTML(t,`Tags.removeModal('${t}')`)).join('');},
+    getAll(){const s=new Set();State.timeEntries.forEach(e=>(e.tags||[]).forEach(t=>s.add(t)));return[...s];},
+    renderPopular(){
+        const count={};State.timeEntries.forEach(e=>(e.tags||[]).forEach(t=>count[t]=(count[t]||0)+1));
+        const sorted=Object.entries(count).sort((a,b)=>b[1]-a[1]).slice(0,8);
+        const section=Utils.el('popular-tags-section'), list=Utils.el('popular-tags-list');
+        if(!section||!list)return;
+        if(!sorted.length){section.classList.add('hidden');return;}
+        section.classList.remove('hidden');
+        list.innerHTML=sorted.map(([t,cnt])=>{const c=this.color(t);return`<span class="tag clickable" onclick="Filters.setTag('${h(t)}')" style="color:${c};border-color:${c}33;background:${c}18">#${h(t)} <span style="opacity:.5">${cnt}</span></span>`;}).join('');
+    },
+    updateFilterSelect(){
+        const sel=Utils.el('filter-tag');if(!sel)return;
+        const cur=sel.value;
+        sel.innerHTML='<option value="">Todos los tags</option>';
+        this.getAll().forEach(t=>{const o=document.createElement('option');o.value=t;o.textContent='#'+t;sel.appendChild(o);});
+        sel.value=cur;
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * SELECTS
+ * ══════════════════════════════════════════════════════ */
+const Selects = {
+    populate(id,items,blank='Sin seleccionar'){
+        const sel=Utils.el(id);if(!sel)return;
+        const cur=sel.value;
+        sel.innerHTML='';
+        const b=document.createElement('option');b.value='';b.textContent=blank;sel.appendChild(b);
+        items.forEach(name=>{const o=document.createElement('option');o.value=name;o.textContent=name;sel.appendChild(o);});
+        if(cur)sel.value=cur;
+    },
+    setByText(id,text){const sel=Utils.el(id);if(!sel)return;for(let i=0;i<sel.options.length;i++){if(sel.options[i].text===text){sel.selectedIndex=i;return;}}},
+    refreshAll(){
+        const pNames=State.projects.map(p=>p.name), cNames=State.clients.map(c=>c.name);
+        ['timer-project-select','modal-project','goal-project'].forEach(id=>this.populate(id,pNames));
+        ['timer-client-select','modal-client','goal-client'].forEach(id=>this.populate(id,cNames));
+        this.populate('filter-project',pNames,'Todos los proyectos');
+        this.populate('filter-client',cNames,'Todos los clientes');
+        this.populate('goal-project',pNames,'Todos (sin filtro)');
+        this.populate('goal-client',cNames,'Todos (sin filtro)');
+        Tags.updateFilterSelect();
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * FILTERS
+ * ══════════════════════════════════════════════════════ */
+const Filters = {
+    get search(){return(Utils.el('filter-search')?.value||'').toLowerCase();},
+    get project(){return Utils.el('filter-project')?.value||'';},
+    get client(){return Utils.el('filter-client')?.value||'';},
+    get tag(){return Utils.el('filter-tag')?.value||'';},
+    setTag(tag){const sel=Utils.el('filter-tag');if(sel)sel.value=tag;Entries.render();},
+    init(){
+        const dr=Utils.debounce(()=>Entries.render(),200);
+        Utils.el('filter-search')?.addEventListener('input',dr);
+        Utils.el('filter-project')?.addEventListener('change',()=>Entries.render());
+        Utils.el('filter-client')?.addEventListener('change',()=>Entries.render());
+        Utils.el('filter-tag')?.addEventListener('change',()=>Entries.render());
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * ENTRIES — virtual scroll with IntersectionObserver
+ * ══════════════════════════════════════════════════════ */
+/* ══════════════════════════════════════════════════════
+ * ENTRIES — True Virtual Scroll (only visible rows rendered)
+ *
+ * Architecture:
+ *  - A single spacer <tr> creates the full scroll height
+ *  - A single sentinel <tr> creates the bottom padding
+ *  - Only ROW_HEIGHT * (VISIBLE + BUFFER*2) rows are ever in the DOM
+ *  - scrollTop drives which slice of _filtered we render
+ *  - ResizeObserver + scroll listener keep everything in sync
+ * ══════════════════════════════════════════════════════ */
+const Entries = (() => {
+    // ── CONFIG ──────────────────────────────────────────
+    const ROW_HEIGHT   = 57;   // px per <tr> (measure once, keep consistent)
+    const VISIBLE_ROWS = 20;   // rows to show inside the viewport
+    const BUFFER       = 10;   // extra rows rendered above + below visible area
+
+    // ── PRIVATE STATE ───────────────────────────────────
+    let _filtered     = [];    // current filtered dataset
+    let _startIndex   = 0;     // first rendered row index
+    let _endIndex     = 0;     // last rendered row index (exclusive)
+    let _scrollEl     = null;  // the scrollable wrapper element
+    let _tbody        = null;  // <tbody id="entries-table">
+    let _rafPending   = false; // throttle scroll handler via rAF
+    let _resizeObs    = null;  // ResizeObserver for wrapper height changes
+
+    // ── VIRTUAL SCROLL CORE ─────────────────────────────
+
+    /** Compute which slice should be rendered, write DOM only when slice changes */
+    function _update(force = false) {
+        if (!_scrollEl || !_tbody) return;
+
+        const scrollTop   = _scrollEl.scrollTop;
+        const totalRows   = _filtered.length;
+        const totalHeight = totalRows * ROW_HEIGHT;
+
+        // First and last visible rows
+        const firstVisible = Math.floor(scrollTop / ROW_HEIGHT);
+        const newStart     = Math.max(0, firstVisible - BUFFER);
+        const newEnd       = Math.min(totalRows, firstVisible + VISIBLE_ROWS + BUFFER);
+
+        // Skip re-render if slice unchanged and not forced
+        if (!force && newStart === _startIndex && newEnd === _endIndex) return;
+
+        _startIndex = newStart;
+        _endIndex   = newEnd;
+
+        // Heights for top and bottom spacers (keep table scroll geometry correct)
+        const topHeight    = newStart * ROW_HEIGHT;
+        const bottomHeight = Math.max(0, (totalRows - newEnd) * ROW_HEIGHT);
+
+        // Build fragment with spacer-top + data rows + spacer-bottom
+        const frag = document.createDocumentFragment();
+
+        // Top spacer row
+        const topSpacer = document.createElement('tr');
+        topSpacer.id = 'vs-top-spacer';
+        topSpacer.style.cssText = `height:${topHeight}px;padding:0;border:none;`;
+        frag.appendChild(topSpacer);
+
+        // Visible + buffered data rows
+        const slice = _filtered.slice(newStart, newEnd);
+        slice.forEach(e => {
+            const tr = document.createElement('tr');
+            tr.className = 'entry-row';
+            tr.dataset.id = e.id;
+            tr.innerHTML = _rowHTML(e);
+            frag.appendChild(tr);
+        });
+
+        // Bottom spacer row
+        const botSpacer = document.createElement('tr');
+        botSpacer.id = 'vs-bot-spacer';
+        botSpacer.style.cssText = `height:${bottomHeight}px;padding:0;border:none;`;
+        frag.appendChild(botSpacer);
+
+        // Single DOM write — avoids layout thrash
+        _tbody.innerHTML = '';
+        _tbody.appendChild(frag);
+    }
+
+    /** rAF-throttled scroll handler */
+    function _onScroll() {
+        if (_rafPending) return;
+        _rafPending = true;
+        requestAnimationFrame(() => {
+            _rafPending = false;
+            _update();
+        });
+    }
+
+    /** Attach scroll listener + ResizeObserver once */
+    function _initListeners() {
+        if (!_scrollEl) return;
+        _scrollEl.addEventListener('scroll', _onScroll, { passive: true });
+
+        // If wrapper height changes (window resize, panel show), recalculate
+        if (window.ResizeObserver) {
+            _resizeObs?.disconnect();
+            _resizeObs = new ResizeObserver(() => {
+                _startIndex = -1; // force re-render
+                _update();
+            });
+            _resizeObs.observe(_scrollEl);
+        }
+    }
+
+    // ── ROW HTML ────────────────────────────────────────
+    function _rowHTML(e) {
+        const tagsHTML = (e.tags || []).map(t => Tags.tagHTML(t, null)).join('');
+        return `
+            <td class="py-4 font-medium text-sm">${h(e.description)}</td>
+            <td class="py-4 hide-mobile">
+                <span class="px-3 py-1 text-xs rounded-lg" style="background:var(--surface2);color:#9ca3af">
+                    ${h(e.project || '—')}
+                </span>
+            </td>
+            <td class="py-4 text-xs text-gray-400 hide-mobile">${h(e.client || '—')}</td>
+            <td class="py-4"><div class="flex flex-wrap gap-1">${tagsHTML}</div></td>
+            <td class="py-4 mono text-sm text-emerald-400">${Utils.fmtDuration(e.duration)}</td>
+            <td class="py-4 text-xs text-gray-500 hide-mobile">${h(e.date)}</td>
+            <td class="py-4 text-right">
+                <div class="flex items-center justify-end gap-x-2">
+                    <button onclick="Entries.openEditModal(${e.id})"
+                        class="text-gray-500 hover:text-emerald-400 transition-colors">
+                        <i class="fa-solid fa-pen-to-square text-xs"></i>
+                    </button>
+                    <button onclick="Entries.delete(${e.id})"
+                        class="text-gray-600 hover:text-red-400 transition-colors">
+                        <i class="fa-solid fa-trash text-xs"></i>
+                    </button>
+                </div>
+            </td>`;
+    }
+
+    // ── PUBLIC API ──────────────────────────────────────
+    return {
+
+        /** Return the currently filtered dataset (used externally) */
+        getFiltered() {
+            const { search, project, client, tag } = Filters;
+            return State.timeEntries.filter(e =>
+                (!search || e.description.toLowerCase().includes(search)) &&
+                (!project || e.project === project) &&
+                (!client  || e.client  === client)  &&
+                (!tag     || (e.tags || []).includes(tag))
+            );
+        },
+
+        /** Full re-render: rebuild _filtered, reset scroll position, repaint */
+        render() {
+            // Lazy-resolve DOM refs (section may have been hidden on first call)
+            _scrollEl = _scrollEl || Utils.el('entries-table-wrapper');
+            _tbody    = _tbody    || Utils.el('entries-table');
+            if (!_scrollEl || !_tbody) return;
+
+            // Attach listeners only once
+            if (!_scrollEl._vsReady) {
+                _scrollEl._vsReady = true;
+                _initListeners();
+            }
+
+            _filtered = this.getFiltered();
+
+            // Update count label
+            const countLbl = Utils.el('entries-count-label');
+            if (countLbl) {
+                countLbl.textContent =
+                    `${_filtered.length} entrada${_filtered.length !== 1 ? 's' : ''}`;
+            }
+
+            if (_filtered.length === 0) {
+                _tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="text-center py-16 text-gray-500">
+                            No hay entradas que coincidan.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            // Reset scroll to top on every new filter/render
+            _scrollEl.scrollTop = 0;
+            _startIndex = -1; // force full repaint
+            _update(true);
+        },
+
+        /** Render the 5 most-recent entries in the Dashboard panel */
+        renderRecent() {
+            const container = Utils.el('recent-entries');
+            if (!container) return;
+
+            if (!State.timeEntries.length) {
+                container.innerHTML = `
+                    <p class="text-gray-600 text-sm text-center py-10">
+                        No hay entradas aún. ¡Empieza a trackear!
+                    </p>`;
+                return;
+            }
+
+            // Skeleton flash, then real content via rIC
+            container.innerHTML = Skeleton.rows(3);
+            Utils.ric(() => {
+                container.innerHTML = State.timeEntries.slice(0, 5).map(e => {
+                    const tagsHTML = (e.tags || [])
+                        .map(t => `<span class="text-xs" style="color:${Tags.color(t)}">#${h(t)}</span>`)
+                        .join(' ');
+                    return `
+                        <div class="card flex justify-between px-5 py-4">
+                            <div class="flex-1 min-w-0">
+                                <div class="font-medium text-sm truncate">${h(e.description)}</div>
+                                <div class="text-xs text-gray-500 mt-0.5">
+                                    ${h(e.project || '—')}${e.client ? ' · ' + h(e.client) : ''}
+                                </div>
+                                ${tagsHTML ? `<div class="flex flex-wrap gap-1 mt-1">${tagsHTML}</div>` : ''}
+                            </div>
+                            <div class="text-right shrink-0 ml-4">
+                                <div class="mono text-sm text-emerald-400">${Utils.fmtDuration(e.duration)}</div>
+                                <div class="text-xs text-gray-600">${h(e.date)}</div>
+                            </div>
+                        </div>`;
+                }).join('');
+            });
+        },
+
+        /** Delete entry with confirm dialog + undo support */
+        async delete(id) {
+            const ok = await Confirm.show(
+                'Eliminar entrada',
+                '¿Seguro que quieres eliminar esta entrada?'
+            );
+            if (!ok) return;
+            UndoRedo.push('Eliminar entrada');
+            State.timeEntries = State.timeEntries.filter(e => e.id !== id);
+            App.refreshAll();
+            Toast.show('Entrada eliminada 🗑️', true, 'fa-trash', '#ef4444');
+        },
+
+        /** Open modal to add a new entry manually */
+        openAddModal() {
+            Selects.refreshAll();
+            Tags.modalTags = [];
+            Utils.setText('modal-title', 'Añadir entrada manual');
+            Utils.el('modal-edit-id').value = '';
+            Utils.el('modal-desc').value = '';
+            Utils.el('modal-duration').value = 45;
+            Utils.el('modal-date').value = Utils.todayStr();
+            Utils.el('modal-tag-input').value = '';
+            Tags.renderModal();
+            Modal.show('modal-backdrop');
+            setTimeout(() => Utils.el('modal-desc')?.focus(), 60);
+        },
+
+        /** Open modal pre-filled with an existing entry's data */
+        openEditModal(id) {
+            const e = State.timeEntries.find(x => x.id === id);
+            if (!e) return;
+            Selects.refreshAll();
+            Tags.modalTags = [...(e.tags || [])];
+            Utils.setText('modal-title', 'Editar entrada');
+            Utils.el('modal-edit-id').value = id;
+            Utils.el('modal-desc').value = e.description;
+            Utils.el('modal-duration').value = e.duration;
+            Utils.el('modal-date').value = e.date;
+            Utils.el('modal-tag-input').value = '';
+            setTimeout(() => {
+                if (e.project) Selects.setByText('modal-project', e.project);
+                if (e.client)  Selects.setByText('modal-client',  e.client);
+                Tags.renderModal();
+            }, 30);
+            Modal.show('modal-backdrop');
+            setTimeout(() => Utils.el('modal-desc')?.focus(), 60);
+        },
+
+        /** Save entry from modal (create or update) */
+        saveFromModal() {
+            const desc     = Utils.el('modal-desc').value.trim() || 'Sin descripción';
+            const duration = Math.max(1, parseInt(Utils.el('modal-duration').value) || 30);
+            const date     = Utils.el('modal-date').value || Utils.todayStr();
+            const pSel     = Utils.el('modal-project');
+            const cSel     = Utils.el('modal-client');
+            const project  = pSel?.value ? (pSel.options[pSel.selectedIndex]?.text || '') : '';
+            const client   = cSel?.value ? (cSel.options[cSel.selectedIndex]?.text || '') : '';
+            const editId   = Utils.el('modal-edit-id').value;
+
+            UndoRedo.push(editId ? 'Editar entrada' : 'Añadir entrada');
+
+            if (editId) {
+                const idx = State.timeEntries.findIndex(e => e.id === parseInt(editId, 10));
+                if (idx > -1) {
+                    State.timeEntries[idx] = {
+                        ...State.timeEntries[idx],
+                        description: desc, project, client,
+                        duration, date, tags: [...Tags.modalTags]
+                    };
+                }
+                State.timeEntries = [...State.timeEntries];
+                Toast.show('Entrada actualizada ✅', true);
+            } else {
+                State.timeEntries = [
+                    { id: Date.now(), description: desc, project, client,
+                      duration, date, tags: [...Tags.modalTags] },
+                    ...State.timeEntries
+                ];
+                Toast.show('Entrada guardada ✅', true);
+            }
+
+            Modal.hide('modal-backdrop');
+            App.refreshAll();
+        }
+    };
+})();
+/* ══════════════════════════════════════════════════════
+ * STATISTICS
+ * ══════════════════════════════════════════════════════ */
+const Stats = {
+    currentPeriod:'today',
+    getPeriodRange(period){
+        const now=new Date();now.setHours(0,0,0,0);
+        const y=now.getFullYear(),m=now.getMonth();
+        const eod=d=>{const c=new Date(d);c.setHours(23,59,59,999);return c;};
+        switch(period){
+            case'today':return{from:new Date(now),to:eod(now),label:'Hoy, '+now.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}),days:1};
+            case'week':{const dow=now.getDay()||7;const mon=new Date(now);mon.setDate(now.getDate()-dow+1);const sun=new Date(mon);sun.setDate(mon.getDate()+6);sun.setHours(23,59,59,999);return{from:mon,to:sun,label:`Esta semana (${mon.toLocaleDateString('es-ES',{day:'numeric',month:'short'})} – ${sun.toLocaleDateString('es-ES',{day:'numeric',month:'short'})})`,days:7};}
+            case'month':{const last=new Date(y,m+1,0);return{from:new Date(y,m,1),to:eod(last),label:`Este mes — ${MONTH_NAMES[m]} ${y}`,days:last.getDate()};}
+            case'year':return{from:new Date(y,0,1),to:eod(new Date(y,11,31)),label:`Este año — ${y}`,days:365};
+            case'last_week':{const dow=now.getDay()||7;const mon=new Date(now);mon.setDate(now.getDate()-dow+1-7);const sun=new Date(mon);sun.setDate(mon.getDate()+6);sun.setHours(23,59,59,999);return{from:mon,to:sun,label:`Semana pasada (${mon.toLocaleDateString('es-ES',{day:'numeric',month:'short'})} – ${sun.toLocaleDateString('es-ES',{day:'numeric',month:'short'})})`,days:7};}
+            case'last_month':{const last=new Date(y,m,0);return{from:new Date(y,m-1,1),to:eod(last),label:`Mes pasado — ${MONTH_NAMES[(m-1+12)%12]} ${m===0?y-1:y}`,days:last.getDate()};}
+        }
+    },
+    getEntries(period){const{from,to}=this.getPeriodRange(period);return State.timeEntries.filter(e=>{const d=new Date(e.date+'T12:00:00');return d>=from&&d<=to;});},
+    setPeriod(period){
+        this.currentPeriod=period;
+        document.querySelectorAll('.period-btn').forEach(b=>{b.classList.remove('active');b.setAttribute('aria-pressed','false');});
+        const a=Utils.el(`period-btn-${period}`);a?.classList.add('active');a?.setAttribute('aria-pressed','true');
+        this.render();
+    },
+    render(){
+        const {currentPeriod:period}=this, range=this.getPeriodRange(period), entries=this.getEntries(period);
+        const totalMins=entries.reduce((a,e)=>a+e.duration,0);
+        Utils.setText('stats-period-label',range.label);
+        Utils.setText('stat-total',Utils.fmtDuration(totalMins));
+        Utils.setText('stat-total-sub',totalMins>0?`${(totalMins/60).toFixed(1)} horas brutas`:'Sin actividad');
+        Utils.setText('stat-sessions',entries.length);
+        const avgDur=entries.length>0?Math.round(totalMins/entries.length):0;
+        Utils.setText('stat-sessions-sub',entries.length>0?`Media: ${Utils.fmtDuration(avgDur)} por sesión`:'—');
+        const projMap={};entries.forEach(e=>{if(e.project)projMap[e.project]=(projMap[e.project]||0)+e.duration;});
+        const topProjKey=Object.keys(projMap).sort((a,b)=>projMap[b]-projMap[a])[0];
+        Utils.setText('stat-top-project',topProjKey||'—');
+        Utils.setText('stat-top-project-sub',topProjKey?Utils.fmtDuration(projMap[topProjKey]):'—');
+        const activeDays=new Set(entries.map(e=>e.date)).size;
+        const avgPerDay=activeDays>0?Math.round(totalMins/activeDays):0;
+        Utils.setText('stat-avg',activeDays>0?Utils.fmtDuration(avgPerDay):'—');
+        Utils.setText('stat-avg-sub',activeDays>0?`en ${activeDays} día${activeDays!==1?'s':''} activo${activeDays!==1?'s':''}`:'Sin días activos');
+        const breakdownEl=Utils.el('stats-breakdown');if(!breakdownEl)return;
+        if(!Object.keys(projMap).length){breakdownEl.innerHTML=`<p class="text-xs text-gray-600 text-center py-2">Sin entradas en este período</p>`;return;}
+        const sorted=Object.entries(projMap).sort((a,b)=>b[1]-a[1]);
+        breakdownEl.innerHTML=sorted.map(([name,mins])=>{
+            const pct=totalMins>0?((mins/totalMins)*100).toFixed(0):0, color=State.getProjectColor(name);
+            return`<div class="flex items-center gap-x-3"><div style="width:10px;height:10px;border-radius:3px;background:${color};flex-shrink:0"></div>
+                <div class="flex-1 min-w-0"><div class="flex justify-between text-xs mb-1"><span class="text-gray-300 truncate">${h(name)}</span><span class="mono text-gray-400 ml-2 flex-shrink-0">${Utils.fmtDuration(mins)} <span class="text-gray-600">${pct}%</span></span></div>
+                <div class="h-1.5 rounded-full overflow-hidden" style="background:var(--border)"><div class="h-full rounded-full" style="width:${pct}%;background:${color}"></div></div></div></div>`;
+        }).join('');
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * QUICK START
+ * ══════════════════════════════════════════════════════ */
+const QuickStart = {
+    getTopCombos(n=3){
+        const counts={};
+        State.timeEntries.forEach(e=>{if(!e.project)return;const k=`${e.project}|||${e.client||''}`;counts[k]=(counts[k]||0)+1;});
+        return Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,n).map(([k,count])=>{const[project,client]=k.split('|||');return{project,client,count};});
+    },
+    render(){
+        const container=Utils.el('quick-start-cards'), section=Utils.el('quick-start-section');
+        if(!container||!section)return;
+        const combos=this.getTopCombos(3);
+        if(!combos.length){section.classList.add('hidden');return;}
+        section.classList.remove('hidden');
+        container.innerHTML=combos.map((combo,idx)=>{
+            const proj=State.projects.find(p=>p.name===combo.project), color=proj?proj.color:'#6b7280';
+            return`<div class="quick-start-card" onclick="QuickStart.start('${h(combo.project)}','${h(combo.client||'')}',event)"
+                role="button" tabindex="0" aria-label="Iniciar ${h(combo.project)}"
+                onkeypress="if(event.key==='Enter')QuickStart.start('${h(combo.project)}','${h(combo.client||'')}',event)">
+                <div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:${color};border-radius:3px 0 0 3px"></div>
+                <div style="width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;color:${color};background:${color}22;flex-shrink:0"><i class="fa-solid fa-play" style="font-size:11px"></i></div>
+                <div style="flex:1;min-width:0"><div class="flex items-center gap-x-2 mb-0.5">
+                    <span class="text-sm font-semibold truncate">${h(combo.project)}</span>
+                    ${idx===0?'<span class="text-[10px] px-1.5 py-0.5 rounded-md font-medium flex-shrink-0" style="background:rgba(16,185,129,.15);color:#10b981">Último</span>':''}
+                </div><div class="text-xs text-gray-500 truncate">${h(combo.client||'Sin cliente')} · ${combo.count} entrada${combo.count!==1?'s':''}</div></div></div>`;
+        }).join('');
+    },
+    start(projectName,clientName){
+        Selects.setByText('timer-project-select',projectName);
+        if(clientName)Selects.setByText('timer-client-select',clientName);
+        Timer.syncTopProject();
+        Utils.el('timer-description')?.focus();
+        if(!Timer._rafId&&!Timer._paused)Timer.start();
+        Toast.show(`▶ ${projectName}${clientName?' · '+clientName:''}`);
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * DASHBOARD
+ * ══════════════════════════════════════════════════════ */
+const Dashboard = {
+    update(){
+        const totalMins=State.timeEntries.reduce((a,e)=>a+e.duration,0);
+        const hh=Math.floor(totalMins/60), m=totalMins%60;
+        Utils.setText('dashboard-total',`${hh}h ${m}m`);
+        Utils.setText('dashboard-entries-count',`${State.timeEntries.length} entrada${State.timeEntries.length!==1?'s':''}`);
+        const bar=Utils.el('dashboard-progress-bar');if(bar)bar.style.width=Utils.clamp((totalMins/6000)*100,0,100)+'%';
+        const projMins=this._sumByKey('project'), topProj=this._topKey(projMins);
+        if(topProj){Utils.setText('top-project-name',topProj);Utils.setText('top-project-hours',Utils.fmtDuration(projMins[topProj]));}
+        else{Utils.setText('top-project-name','—');Utils.setText('top-project-hours','0h 0m');}
+        const clientMins=this._sumByKey('client'), topClient=this._topKey(clientMins);
+        if(topClient){Utils.setText('top-client-name',topClient);Utils.setText('top-client-hours',Utils.fmtDuration(clientMins[topClient]));}
+        else{Utils.setText('top-client-name','—');Utils.setText('top-client-hours','0h 0m');}
+        Utils.ric(()=>this._renderPie());
+    },
+    _sumByKey(key){const map={};State.timeEntries.forEach(e=>{if(e[key])map[e[key]]=(map[e[key]]||0)+e.duration;});return map;},
+    _topKey(map){const keys=Object.keys(map);return keys.length?keys.reduce((a,b)=>map[a]>map[b]?a:b):null;},
+    _renderPie(){
+        const canvas=Utils.el('dashboard-pie'), emptyMsg=Utils.el('dashboard-pie-empty');if(!canvas)return;
+        const data=State.projects.map(p=>State.timeEntries.filter(e=>e.project===p.name).reduce((a,e)=>a+e.duration,0));
+        const hasData=data.some(d=>d>0);
+        if(!hasData){canvas.style.display='none';emptyMsg?.classList.remove('hidden');Reports.destroyChart('dashboard-pie');return;}
+        canvas.style.display='';emptyMsg?.classList.add('hidden');Reports.destroyChart('dashboard-pie');
+        State.charts['dashboard-pie']=new Chart(canvas,{type:'doughnut',data:{labels:State.projects.map(p=>p.name),datasets:[{data,backgroundColor:State.projects.map(p=>p.color),borderColor:'#111722',borderWidth:3}]},options:{responsive:true,maintainAspectRatio:true,cutout:'70%',plugins:{legend:{display:false}}}});
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * HEATMAP
+ * ══════════════════════════════════════════════════════ */
+const Heatmap = {
+    render(){
+        const container=Utils.el('heatmap-grid');if(!container)return;
+        const WEEKS=15, today=new Date();today.setHours(0,0,0,0);
+        const dow=today.getDay()||7, start=new Date(today);start.setDate(today.getDate()-(WEEKS*7-1)-(dow-1));
+        const dayMap={};State.timeEntries.forEach(e=>{dayMap[e.date]=(dayMap[e.date]||0)+e.duration;});
+        const maxMins=Math.max(...Object.values(dayMap),1);
+        let activeDays=0;container.innerHTML='';
+        const frag=document.createDocumentFragment();
+        for(let w=0;w<WEEKS;w++){
+            const col=document.createElement('div');col.className='flex flex-col gap-y-1.5';
+            for(let d=0;d<7;d++){
+                const date=new Date(start);date.setDate(start.getDate()+w*7+d);
+                if(date>today)continue;
+                const ds=date.toISOString().split('T')[0], mins=dayMap[ds]||0;
+                const level=mins===0?0:mins<maxMins*.2?1:mins<maxMins*.4?2:mins<maxMins*.6?3:mins<maxMins*.8?4:5;
+                const cell=document.createElement('div');cell.className=`heatmap-cell heat-${level}`;
+                const hD=Math.floor(mins/60), mD=mins%60;
+                cell.title=`${ds}: ${mins>0?hD+'h '+mD+'m':'Sin actividad'}`;
+                col.appendChild(cell);if(mins>0)activeDays++;
+            }
+            frag.appendChild(col);
+        }
+        container.appendChild(frag);
+        const streak=this.calcStreak(dayMap,today);
+        Utils.setText('heatmap-days-label',activeDays);Utils.setText('heatmap-streak-label',streak);
+        const sc=Utils.el('global-streak-card');
+        if(sc&&streak>0){sc.classList.remove('hidden');Utils.setText('streak-count',streak);Utils.setText('best-streak',streak);Utils.setText('streak-emoji',streak>=14?'🏆':streak>=7?'🔥':streak>=3?'⚡':'✨');}
+    },
+    calcStreak(dayMap,today){let s=0;for(let i=0;i<=365;i++){const d=new Date(today);d.setDate(today.getDate()-i);const ds=d.toISOString().split('T')[0];if(dayMap[ds]){s++;}else break;}return s;}
+};
+
+/* ══════════════════════════════════════════════════════
+ * REPORTS & CHARTS
+ * ══════════════════════════════════════════════════════ */
+const Reports = {
+    unit:'hours', reportMonth:new Date(),
+    destroyChart(id){if(State.charts[id]){State.charts[id].destroy();delete State.charts[id];}},
+    setUnit(unit){
+        this.unit=unit;
+        document.querySelectorAll('.report-unit-btn').forEach(b=>{b.classList.remove('active-unit');b.classList.add('text-gray-400');b.setAttribute('aria-pressed','false');});
+        const btn=Utils.el(`unit-btn-${unit}`);btn?.classList.add('active-unit');btn?.classList.remove('text-gray-400');btn?.setAttribute('aria-pressed','true');
+        this.renderCharts();
+    },
+    convert(mins){if(this.unit==='hours')return parseFloat((mins/60).toFixed(2));if(this.unit==='days')return parseFloat((mins/480).toFixed(3));return mins;},
+    unitLabel(){return{hours:'Horas',minutes:'Minutos',days:'Días (8h)'}[this.unit];},
+    navigateMonth(dir){this.reportMonth.setMonth(this.reportMonth.getMonth()+dir);this.renderCharts();},
+    goCurrentMonth(){this.reportMonth=new Date();this.renderCharts();},
+    getMonthEntries(){const y=this.reportMonth.getFullYear(),m=this.reportMonth.getMonth();return State.timeEntries.filter(e=>{const d=new Date(e.date+'T12:00:00');return d.getFullYear()===y&&d.getMonth()===m;});},
+    updateMonthLabel(){const y=this.reportMonth.getFullYear(),m=this.reportMonth.getMonth();Utils.setText('report-month-label',`${MONTH_NAMES[m]} ${y}`);},
+    _toggleChart(canvasId,emptyId,hasData){
+        const canvas=Utils.el(canvasId), empty=Utils.el(emptyId);
+        if(!canvas)return;
+        canvas.style.display=hasData?'':'none';
+        empty?.classList.toggle('hidden',hasData);
+    },
+    renderCharts(){
+        this.updateMonthLabel();
+        const label=this.unitLabel(), monthEntries=this.getMonthEntries();
+        Utils.setText('report-bar-title',`Por proyecto — ${label}`);
+        this.destroyChart('report-bar');
+        const projData=State.projects.map(p=>this.convert(monthEntries.filter(e=>e.project===p.name).reduce((a,e)=>a+e.duration,0)));
+        const hasBar=projData.some(d=>d>0);
+        this._toggleChart('report-bar','report-bar-empty',hasBar);
+        if(hasBar){State.charts['report-bar']=new Chart(Utils.el('report-bar'),{type:'bar',data:{labels:State.projects.map(p=>p.name),datasets:[{label,data:projData,backgroundColor:State.projects.map(p=>p.color),borderRadius:6,barThickness:24}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{grid:{color:'#1e2a3a'},ticks:{color:'#6b7280',font:{size:11}}},x:{grid:{color:'#1e2a3a'},ticks:{color:'#6b7280',font:{size:11}}}}}});}
+        this.destroyChart('report-pie');
+        const clientMinsArr=State.clients.map(c=>monthEntries.filter(e=>e.client===c.name).reduce((a,e)=>a+e.duration,0));
+        const hasPie=clientMinsArr.some(m=>m>0);
+        this._toggleChart('report-pie','report-pie-empty',hasPie);
+        if(hasPie){const colors=['#6366f1','#ec4899','#f59e0b','#10b981','#06b6d4','#84cc16'];State.charts['report-pie']=new Chart(Utils.el('report-pie'),{type:'pie',data:{labels:State.clients.map(c=>c.name),datasets:[{data:clientMinsArr.map(m=>this.convert(m)),backgroundColor:State.clients.map((_,i)=>colors[i%colors.length]),borderColor:'#111722',borderWidth:4}]},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:'#9ca3af',boxWidth:10,padding:16,font:{size:11}}}}}});}
+        this.destroyChart('report-tags');
+        const tagMap={};monthEntries.forEach(e=>(e.tags||[]).forEach(t=>tagMap[t]=(tagMap[t]||0)+e.duration));
+        const tagEntries=Object.entries(tagMap).sort((a,b)=>b[1]-a[1]).slice(0,10);
+        const hasTags=tagEntries.length>0;
+        this._toggleChart('report-tags','report-tags-empty',hasTags);
+        if(hasTags){State.charts['report-tags']=new Chart(Utils.el('report-tags'),{type:'bar',data:{labels:tagEntries.map(([t])=>'#'+t),datasets:[{label,data:tagEntries.map(([,m])=>this.convert(m)),backgroundColor:tagEntries.map(([t])=>Tags.color(t)),borderRadius:6,barThickness:20}]},options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false}},scales:{y:{grid:{color:'#1e2a3a'},ticks:{color:'#6b7280',font:{size:11}}},x:{grid:{color:'#1e2a3a'},ticks:{color:'#6b7280',font:{size:11}}}}}});}
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * PROJECTS
+ * ══════════════════════════════════════════════════════ */
+const Projects = {
+    selectedColor:'#10b981',
+    render(){
+        const container=Utils.el('projects-grid');if(!container)return;
+        if(!State.projects.length){container.innerHTML=`<p class="text-gray-500 p-8 text-center col-span-3">No hay proyectos aún.</p>`;return;}
+        // Skeleton then real content
+        container.innerHTML=Skeleton.cards(3);
+        Utils.ric(()=>{container.innerHTML=State.projects.map(p=>this._cardHTML(p)).join('');});
+    },
+    _cardHTML(project){
+        const entries=State.timeEntries.filter(e=>e.project===project.name);
+        const totalMins=entries.reduce((a,e)=>a+e.duration,0);
+        const last=this._lastActivity(entries);
+        return`<div class="card card-hover p-6"><div class="flex justify-between items-start mb-4">
+            <div class="flex items-center gap-x-3"><div style="background:${project.color}" class="w-3 h-3 rounded-full shrink-0"></div><h3 class="font-semibold truncate">${h(project.name)}</h3></div>
+            <span class="mono text-emerald-400 text-sm shrink-0 ml-2">${Utils.fmtDuration(totalMins)}</span></div>
+            <div class="text-xs text-gray-500">Última actividad: ${h(last)}</div>
+            <div class="text-xs text-gray-600 mt-1">${entries.length} entrada${entries.length!==1?'s':''}</div>
+            <div class="flex items-center gap-x-3 mt-5">
+                <button onclick="Projects.openModal(${project.id})" class="text-gray-500 hover:text-white text-xs flex items-center gap-x-1 transition-colors"><i class="fa-solid fa-pen-to-square text-xs"></i> Editar</button>
+                <button onclick="Projects.delete(${project.id})" class="text-gray-600 hover:text-red-400 text-xs flex items-center gap-x-1 transition-colors"><i class="fa-solid fa-trash text-xs"></i> Eliminar</button>
+            </div></div>`;
+    },
+    _lastActivity(entries){
+        if(!entries.length)return'Sin actividad';
+        const sorted=[...entries].sort((a,b)=>b.date.localeCompare(a.date));
+        const diff=Math.floor((Date.now()-new Date(sorted[0].date+'T12:00:00').getTime())/86400000);
+        return diff===0?'Hoy':diff===1?'Ayer':`Hace ${diff} días`;
+    },
+    openModal(editId){
+        Utils.el('project-edit-id').value=editId||'';
+        Utils.setText('project-modal-title',editId?'Editar proyecto':'Nuevo proyecto');
+        if(editId){const p=State.projects.find(x=>x.id===editId);if(!p)return;Utils.el('project-name-input').value=p.name;this.selectedColor=p.color;Utils.el('project-color-custom').value=p.color;}
+        else{Utils.el('project-name-input').value='';this.selectedColor=PRESET_COLORS[State.projects.length%PRESET_COLORS.length];Utils.el('project-color-custom').value=this.selectedColor;}
+        this._renderSwatches();Modal.show('project-modal-backdrop');setTimeout(()=>Utils.el('project-name-input')?.focus(),60);
+    },
+    _renderSwatches(){
+        const container=Utils.el('color-swatches');if(!container)return;
+        container.innerHTML=PRESET_COLORS.map(color=>`<div class="color-swatch${color===this.selectedColor?' selected':''}" style="background:${color}" onclick="Projects.pickColor('${color}')" role="radio" aria-checked="${color===this.selectedColor}" tabindex="0" onkeypress="if(event.key==='Enter'||event.key===' ')Projects.pickColor('${color}')"></div>`).join('');
+    },
+    pickColor(color){this.selectedColor=color;Utils.el('project-color-custom').value=color;this._renderSwatches();},
+    selectCustomColor(color){this.selectedColor=color;document.querySelectorAll('.color-swatch').forEach(s=>{s.classList.remove('selected');s.setAttribute('aria-checked','false');});},
+    save(){
+        const name=Utils.el('project-name-input').value.trim();if(!name){Toast.show('El proyecto necesita un nombre');return;}
+        UndoRedo.push('Guardar proyecto');
+        const editId=Utils.el('project-edit-id').value;
+        if(editId){
+            const idx=State.projects.findIndex(p=>p.id===parseInt(editId,10));
+            if(idx>-1){
+                const oldName=State.projects[idx].name;
+                State.projects[idx]={...State.projects[idx],name,color:this.selectedColor};
+                if(oldName!==name){
+                    State.timeEntries=State.timeEntries.map(e=>e.project===oldName?{...e,project:name}:e);
+                    State.goals=State.goals.map(g=>g.filterProject===oldName?{...g,filterProject:name}:g);
+                }
+            }
+            State.projects=[...State.projects];
+        }else{State.projects=[{id:Date.now(),name,color:this.selectedColor},...State.projects];}
+        Modal.hide('project-modal-backdrop');this.render();Selects.refreshAll();Dashboard.update();Toast.show(editId?'Proyecto actualizado ✅':'Proyecto creado 🎨',true);
+    },
+    async delete(id){
+        const ok=await Confirm.show('Eliminar proyecto','¿Seguro que quieres eliminar este proyecto?');
+        if(!ok)return;
+        UndoRedo.push('Eliminar proyecto');
+        State.projects=State.projects.filter(p=>p.id!==id);
+        this.render();Selects.refreshAll();Toast.show('Proyecto eliminado 🗑️',true,'fa-trash','#ef4444');
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * CLIENTS
+ * ══════════════════════════════════════════════════════ */
+const Clients = {
+    selectedEmoji:'👔',
+    render(){
+        const container=Utils.el('clients-list');if(!container)return;
+        if(!State.clients.length){container.innerHTML=`<p class="text-gray-500 text-sm text-center py-12">No hay clientes aún.</p>`;return;}
+        // Skeleton then real
+        container.innerHTML=Skeleton.rows(3);
+        Utils.ric(()=>{container.innerHTML=State.clients.map(c=>this._rowHTML(c)).join('');});
+    },
+    _rowHTML(client){
+        const entries=State.timeEntries.filter(e=>e.client===client.name);
+        const totalMin=entries.reduce((a,e)=>a+e.duration,0);
+        return`<div class="card flex justify-between items-center px-6 py-5"><div class="flex items-center gap-x-4">
+            <div class="w-11 h-11 rounded-xl flex items-center justify-center text-2xl" style="background:var(--surface2)">${client.emoji||'👔'}</div>
+            <div><h4 class="font-medium text-sm">${h(client.name)}</h4><p class="text-xs text-gray-500 mt-0.5">${Utils.fmtDuration(totalMin)} · ${entries.length} entrada${entries.length!==1?'s':''}</p></div>
+            </div><div class="flex items-center gap-x-2">
+            <button onclick="Clients.openModal(${client.id})" class="text-gray-500 hover:text-white transition-colors text-xs p-2 rounded-lg hover:bg-white/5"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button onclick="Clients.delete(${client.id})" class="text-gray-600 hover:text-red-400 transition-colors text-xs p-2 rounded-lg hover:bg-red-900/10"><i class="fa-solid fa-trash"></i></button>
+            </div></div>`;
+    },
+    openModal(editId=null){
+        Utils.el('client-edit-id').value=editId||'';
+        Utils.setText('client-modal-title',editId?'Editar cliente':'Nuevo cliente');
+        if(editId){const c=State.clients.find(x=>x.id===editId);if(!c)return;Utils.el('client-name-input').value=c.name;this.selectedEmoji=c.emoji||'👔';}
+        else{Utils.el('client-name-input').value='';this.selectedEmoji='👔';}
+        Utils.el('client-emoji-preview').textContent=this.selectedEmoji;
+        this._renderEmojiGrid();Modal.show('client-modal-backdrop');setTimeout(()=>Utils.el('client-name-input')?.focus(),60);
+    },
+    _renderEmojiGrid(){
+        const grid=Utils.el('emoji-grid');if(!grid)return;
+        grid.innerHTML=EMOJI_LIST.map(em=>`<button class="emoji-btn${em===this.selectedEmoji?' ring-2 ring-emerald-500':''}" onclick="Clients.pickEmoji('${em}')" role="radio" aria-checked="${em===this.selectedEmoji}">${em}</button>`).join('');
+    },
+    pickEmoji(em){this.selectedEmoji=em;Utils.el('client-emoji-preview').textContent=em;this._renderEmojiGrid();},
+    save(){
+        const name=Utils.el('client-name-input').value.trim();if(!name){Toast.show('El cliente necesita un nombre');return;}
+        UndoRedo.push('Guardar cliente');
+        const editId=Utils.el('client-edit-id').value;
+        if(editId){
+            const idx=State.clients.findIndex(c=>c.id===parseInt(editId,10));
+            if(idx>-1){
+                const oldName=State.clients[idx].name;
+                State.clients[idx]={...State.clients[idx],name,emoji:this.selectedEmoji};
+                if(oldName!==name){
+                    State.timeEntries=State.timeEntries.map(e=>e.client===oldName?{...e,client:name}:e);
+                    State.goals=State.goals.map(g=>g.filterClient===oldName?{...g,filterClient:name}:g);
+                }
+            }
+            State.clients=[...State.clients];
+        }else{State.clients=[...State.clients,{id:Date.now(),name,emoji:this.selectedEmoji}];}
+        Modal.hide('client-modal-backdrop');this.render();Selects.refreshAll();Dashboard.update();Toast.show(editId?'Cliente actualizado ✅':'Cliente añadido 👔',true);
+    },
+    async delete(id){
+        const ok=await Confirm.show('Eliminar cliente','¿Seguro que quieres eliminar este cliente?');
+        if(!ok)return;
+        UndoRedo.push('Eliminar cliente');
+        State.clients=State.clients.filter(c=>c.id!==id);
+        this.render();Selects.refreshAll();Toast.show('Cliente eliminado 🗑️',true,'fa-trash','#ef4444');
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * GOALS
+ * ══════════════════════════════════════════════════════ */
+const Goals = {
+    getPeriodDates(goal){
+        const now=new Date();
+        if(goal.period==='week'||goal.period==='every_week'){const dow=now.getDay()||7;const mon=new Date(now);mon.setDate(now.getDate()-dow+1);mon.setHours(0,0,0,0);const sun=new Date(mon);sun.setDate(mon.getDate()+6);sun.setHours(23,59,59,999);return{from:mon,to:sun};}
+        if(goal.period==='month'||goal.period==='every_month'){return{from:new Date(now.getFullYear(),now.getMonth(),1),to:new Date(now.getFullYear(),now.getMonth()+1,0,23,59,59)};}
+        return{from:goal.dateFrom?new Date(goal.dateFrom+'T00:00:00'):new Date(0),to:goal.dateTo?new Date(goal.dateTo+'T23:59:59'):new Date(8640000000000000)};
+    },
+    getProgress(goal){
+        const {from,to}=this.getPeriodDates(goal);
+        let entries=State.timeEntries.filter(e=>{const d=new Date(e.date+'T12:00:00');return d>=from&&d<=to;});
+        if(goal.filterProject)entries=entries.filter(e=>e.project===goal.filterProject);
+        if(goal.filterClient)entries=entries.filter(e=>e.client===goal.filterClient);
+        return entries.reduce((a,e)=>a+e.duration,0)/60;
+    },
+    getStreak(goal){
+        if(goal.period!=='every_week'&&goal.period!=='every_month')return null;
+        const isWeekly=goal.period==='every_week';let streak=0;
+        for(let i=0;i<=52;i++){
+            const ref=new Date();let from,to;
+            if(isWeekly){const dow=ref.getDay()||7;from=new Date(ref);from.setDate(ref.getDate()-dow+1-i*7);from.setHours(0,0,0,0);to=new Date(from);to.setDate(from.getDate()+6);to.setHours(23,59,59,999);}
+            else{from=new Date(ref.getFullYear(),ref.getMonth()-i,1);to=new Date(ref.getFullYear(),ref.getMonth()-i+1,0,23,59,59);}
+            let entries=State.timeEntries.filter(e=>{const d=new Date(e.date+'T12:00:00');return d>=from&&d<=to;});
+            if(goal.filterProject)entries=entries.filter(e=>e.project===goal.filterProject);
+            if(goal.filterClient)entries=entries.filter(e=>e.client===goal.filterClient);
+            if(entries.reduce((a,e)=>a+e.duration,0)/60>=goal.targetHours){streak++;}else if(i===0){break;}else break;
+        }
+        return streak;
+    },
+    _periodLabel:{week:'Esta semana',month:'Este mes',every_week:'Cada semana ♻️',every_month:'Cada mes ♻️',custom:'Personalizado'},
+    render(){
+        const list=Utils.el('goals-list'), empty=Utils.el('goals-empty');if(!list)return;
+        if(!State.goals.length){list.classList.add('hidden');empty?.classList.remove('hidden');Utils.el('dashboard-goals-summary')?.classList.add('hidden');return;}
+        list.classList.remove('hidden');empty?.classList.add('hidden');
+        // Skeleton then real
+        list.innerHTML=Skeleton.cards(2);
+        Utils.ric(()=>{list.innerHTML=State.goals.map(goal=>this._cardHTML(goal)).join('');this._renderDashboardSummary();});
+    },
+    _cardHTML(goal){
+        const hours=this.getProgress(goal), pct=Utils.clamp((hours/goal.targetHours)*100,0,100), done=pct>=100;
+        const streak=this.getStreak(goal), color=pct>=100?'#34d399':pct>=75?'#10b981':pct>=40?'#f59e0b':'#ef4444';
+        const subLabel=this._periodLabel[goal.period]||goal.period;
+        return`<div class="card p-6"><div class="flex justify-between items-start mb-4"><div>
+            <h3 class="font-semibold">${h(goal.name)}</h3>
+            <p class="text-xs text-gray-500 mt-0.5">${subLabel}${goal.filterProject?' · '+h(goal.filterProject):''}${goal.filterClient?' · '+h(goal.filterClient):''}</p>
+            ${streak!==null?`<p class="text-xs mt-1" style="color:#fb923c">🔥 Racha: ${streak} período${streak!==1?'s':''} completados</p>`:''}
+            </div><div class="flex items-center gap-x-2">
+            ${done?'<span class="text-xs bg-emerald-900/40 text-emerald-400 px-2.5 py-1 rounded-lg font-medium">✓ Completado</span>':''}
+            <button onclick="Goals.openModal(${goal.id})" class="text-gray-500 hover:text-white transition-colors text-xs p-1.5 rounded-lg hover:bg-white/5"><i class="fa-solid fa-pen-to-square"></i></button>
+            <button onclick="Goals.delete(${goal.id})" class="text-gray-600 hover:text-red-400 transition-colors text-xs p-1.5 rounded-lg hover:bg-red-900/10"><i class="fa-solid fa-trash"></i></button>
+            </div></div>
+            <div class="flex justify-between items-end mb-2"><span class="mono text-2xl font-medium" style="color:${color}">${hours.toFixed(1)}h</span><span class="mono text-sm text-gray-500">/ ${goal.targetHours}h</span></div>
+            <div class="h-2.5 rounded-full overflow-hidden mb-2" style="background:var(--border)" role="progressbar" aria-valuenow="${pct.toFixed(0)}" aria-valuemin="0" aria-valuemax="100">
+                <div class="h-full rounded-full progress-bar-fill" style="width:${pct.toFixed(1)}%;background:${color}"></div>
+            </div>
+            <div class="flex justify-between text-xs text-gray-500"><span>${pct.toFixed(0)}% completado</span><span>${done?'¡Meta alcanzada! 🎉':(goal.targetHours-hours).toFixed(1)+'h restantes'}</span></div></div>`;
+    },
+    _renderDashboardSummary(){
+        const summary=Utils.el('dashboard-goals-summary'), list=Utils.el('dashboard-goals-list');
+        if(!summary||!list)return;
+        if(!State.goals.length){summary.classList.add('hidden');return;}
+        summary.classList.remove('hidden');
+        list.innerHTML=State.goals.slice(0,3).map(goal=>{
+            const hours=this.getProgress(goal), pct=Utils.clamp((hours/goal.targetHours)*100,0,100);
+            const color=pct>=100?'#34d399':pct>=75?'#10b981':pct>=40?'#f59e0b':'#ef4444';
+            return`<div><div class="flex justify-between text-xs mb-1"><span class="text-gray-300">${h(goal.name)}</span><span class="mono" style="color:${color}">${hours.toFixed(1)}h / ${goal.targetHours}h</span></div>
+                <div class="h-1.5 rounded-full overflow-hidden" style="background:var(--border)"><div class="h-full rounded-full" style="width:${pct.toFixed(1)}%;background:${color}"></div></div></div>`;
+        }).join('');
+    },
+    toggleCustomDates(){const period=Utils.el('goal-period')?.value;Utils.el('goal-custom-dates')?.classList.toggle('hidden',period!=='custom');},
+    openModal(editId=null){
+        Selects.refreshAll();Utils.el('goal-edit-id').value=editId||'';
+        Utils.setText('goal-modal-title',editId?'Editar goal':'Nuevo goal');
+        if(editId){const goal=State.goals.find(g=>g.id===editId);if(!goal)return;
+            Utils.el('goal-name').value=goal.name;Utils.el('goal-hours').value=goal.targetHours;Utils.el('goal-period').value=goal.period;
+            Utils.el('goal-project').value=goal.filterProject||'';Utils.el('goal-client').value=goal.filterClient||'';
+            Utils.el('goal-date-from').value=goal.dateFrom||'';Utils.el('goal-date-to').value=goal.dateTo||'';
+        }else{Utils.el('goal-name').value='';Utils.el('goal-hours').value=20;Utils.el('goal-period').value='week';
+            Utils.el('goal-project').value='';Utils.el('goal-client').value='';Utils.el('goal-date-from').value='';Utils.el('goal-date-to').value='';}
+        this.toggleCustomDates();Modal.show('goal-modal-backdrop');setTimeout(()=>Utils.el('goal-name')?.focus(),60);
+    },
+    save(){
+        const name=Utils.el('goal-name').value.trim();if(!name){Toast.show('Ponle un nombre al goal');return;}
+        UndoRedo.push('Guardar goal');
+        const goal={name,targetHours:parseFloat(Utils.el('goal-hours').value)||20,period:Utils.el('goal-period').value,filterProject:Utils.el('goal-project').value||'',filterClient:Utils.el('goal-client').value||'',dateFrom:Utils.el('goal-date-from').value||'',dateTo:Utils.el('goal-date-to').value||''};
+        const editId=Utils.el('goal-edit-id').value;
+        if(editId){const idx=State.goals.findIndex(g=>g.id===parseInt(editId,10));if(idx>-1)State.goals[idx]={...State.goals[idx],...goal};State.goals=[...State.goals];}
+        else{State.goals=[...State.goals,{id:Date.now(),...goal}];}
+        Modal.hide('goal-modal-backdrop');this.render();Toast.show(editId?'Goal actualizado ✅':'Goal creado 🎯',true);
+    },
+    async delete(id){
+        const ok=await Confirm.show('Eliminar goal','¿Seguro que quieres eliminar este goal?');
+        if(!ok)return;
+        UndoRedo.push('Eliminar goal');
+        State.goals=State.goals.filter(g=>g.id!==id);
+        this.render();Toast.show('Goal eliminado 🗑️',true,'fa-trash','#ef4444');
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * IMPORT / EXPORT
+ * ══════════════════════════════════════════════════════ */
+const IO = {
+    exportFullBackup(){
+        this._download('toggle-track-backup.json',JSON.stringify({_version:3,_app:'ToggleTrack',_exported:new Date().toISOString(),entries:State.timeEntries,projects:State.projects,clients:State.clients,goals:State.goals},null,2),'application/json');
+        Toast.show('Backup descargado 💾');
+    },
+    exportCSV(){
+        const headers=['Descripción','Proyecto','Cliente','Tags','Duración (min)','Fecha'];
+        const rows=State.timeEntries.map(e=>[`"${e.description.replace(/"/g,'""')}"`,`"${e.project||''}"`,`"${e.client||''}"`,`"${(e.tags||[]).join(',')}"`,e.duration,e.date]);
+        this._download('toggle-track-export.csv',[headers.join(','),...rows.map(r=>r.join(','))].join('\n'),'text/csv');
+        Toast.show('CSV descargado 📊');
+    },
+    exportJSON(){this._download('toggle-track-export.json',JSON.stringify(State.timeEntries,null,2),'application/json');Toast.show('JSON descargado 📦');},
+    importBackup(event){
+        const file=event.target.files[0];if(!file)return;
+        const reader=new FileReader();
+        reader.onload=e=>{
+            try{
+                const data=JSON.parse(e.target.result);
+                if(!data.entries||!Array.isArray(data.entries)){Toast.show('Archivo inválido ❌');return;}
+                UndoRedo.push('Importar backup');
+                const existIds=new Set(State.timeEntries.map(e=>e.id));
+                const existProjs=new Set(State.projects.map(p=>p.name));
+                const existClients=new Set(State.clients.map(c=>c.name));
+                const existGoals=new Set(State.goals.map(g=>g.id));
+                State.timeEntries=[...data.entries.filter(e=>!existIds.has(e.id)).map(e=>({client:'',tags:[],...e})),...State.timeEntries];
+                State.projects=[...State.projects,...(data.projects||[]).filter(p=>!existProjs.has(p.name))];
+                State.clients=[...State.clients,...(data.clients||[]).filter(c=>!existClients.has(c.name)).map(c=>({emoji:'👔',...c}))];
+                State.goals=[...State.goals,...(data.goals||[]).filter(g=>!existGoals.has(g.id))];
+                App.refreshAll();Toast.show('Importado ✅');
+            }catch{Toast.show('Error al leer el archivo ❌');}
+            finally{event.target.value='';}
+        };
+        reader.readAsText(file);
+    },
+    _download(filename,content,type){
+        const blob=new Blob([content],{type}), url=URL.createObjectURL(blob), a=document.createElement('a');
+        a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * NAVIGATION
+ * ══════════════════════════════════════════════════════ */
+const Nav = {
+    _onEnter:{
+        0(){},
+        1(){Tags.renderPopular();Tags.updateFilterSelect();QuickStart.render();},
+        2(){Reports.renderCharts();Stats.render();},
+        3(){Projects.render();},
+        4(){Clients.render();},
+        5(){Goals.render();},
+        6(){}
+    },
+    go(sectionId){
+        document.querySelectorAll('.sidebar-link').forEach(l=>{l.classList.remove('active');l.removeAttribute('aria-current');});
+        const navEl=Utils.el(`nav-${sectionId}`);navEl?.classList.add('active');navEl?.setAttribute('aria-current','page');
+        document.querySelectorAll('.mobile-nav-btn').forEach(b=>{b.classList.remove('active');b.removeAttribute('aria-current');});
+        const mobEl=Utils.el(`mob-nav-${sectionId}`);mobEl?.classList.add('active');mobEl?.setAttribute('aria-current','page');
+        document.querySelectorAll('.section-panel').forEach(d=>d.classList.add('hidden'));
+        const panel=Utils.el(`section-${sectionId}`);panel?.classList.remove('hidden');
+        this._onEnter[sectionId]?.();
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * APP CONTROLLER
+ * ══════════════════════════════════════════════════════ */
+const App = {
+    refreshAll(){
+        Selects.refreshAll();
+        Entries.render();
+        Entries.renderRecent();
+        Dashboard.update();
+        Projects.render();
+        Clients.render();
+        Goals.render();
+        Heatmap.render();
+        Tags.renderPopular();
+        QuickStart.render();
+    },
+    clearAll(){
+        Confirm.show('Borrar todos los datos','¿Estás seguro? Esta acción no se puede deshacer. Se perderán todas tus entradas, proyectos, clientes y goals.','Borrar todo').then(ok=>{
+            if(!ok)return;
+            Storage.removeAll(Object.values(KEYS).filter(k=>k!==KEYS.installDismissed));
+            Storage.set(KEYS.cleared,'true');
+            Timer._stopLoop();Timer._paused=false;Timer._pauseStart=null;Tags.timerTags=[];
+            State.timeEntries=[];State.projects=structuredClone(DEFAULT_PROJECTS);State.clients=structuredClone(DEFAULT_CLIENTS);State.goals=[];
+            State.save();this.refreshAll();Timer.resetUI();Reports.setUnit('hours');
+            Toast.show('Datos borrados 🗑️');
+        });
+    },
+    showUserMenu(){
+        Confirm.show('Toggle Track Premium ✦','Todo guardado localmente en tu dispositivo. Sin servidores, sin tracking, 100% offline. Usa Importar/Exportar para sincronizar entre dispositivos.','Cerrar');
+    }
+};
+
+/* ══════════════════════════════════════════════════════
+ * SERVICE WORKER — Cache-First with background update
+ * Caches: this page + all CDN assets (Tailwind, Chart.js, FA, Fonts)
+ * ══════════════════════════════════════════════════════ */
+(function registerSW(){
+    if(!('serviceWorker' in navigator))return;
+    const CACHE_NAME = 'tt-v3';
+    const CDN_ASSETS = [
+        'https://cdn.tailwindcss.com',
+        'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css',
+        'https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=DM+Mono:wght@400;500&display=swap'
+    ];
+    const swCode = `
+const CACHE = '${CACHE_NAME}';
+const CDN = ${JSON.stringify(CDN_ASSETS)};
+
+self.addEventListener('install', e => {
+    e.waitUntil(
+        caches.open(CACHE).then(c => {
+            // Cache CDN assets (best-effort, don't fail on CORS)
+            const reqs = CDN.map(url =>
+                fetch(url, {mode:'no-cors'}).then(r => c.put(url, r)).catch(()=>{})
+            );
+            return Promise.all(reqs);
+        })
+    );
+    self.skipWaiting();
+});
+
+self.addEventListener('activate', e => {
+    e.waitUntil(
+        caches.keys().then(keys =>
+            Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+        )
+    );
+    self.clients.claim();
+});
+
+self.addEventListener('fetch', e => {
+    if(e.request.method !== 'GET') return;
+    const url = e.request.url;
+
+    // Cache-First for CDN assets
+    const isCDN = CDN.some(u => url.startsWith(u)) ||
+        url.includes('fonts.gstatic.com') ||
+        url.includes('cdnjs.cloudflare.com');
+
+    if(isCDN){
+        e.respondWith(
+            caches.match(e.request).then(cached => {
+                if(cached){
+                    // Revalidate in background
+                    fetch(e.request, {mode:'no-cors'}).then(fresh => {
+                        caches.open(CACHE).then(c => c.put(e.request, fresh));
+                    }).catch(()=>{});
+                    return cached;
+                }
+                return fetch(e.request, {mode:'no-cors'}).then(fresh => {
+                    caches.open(CACHE).then(c => c.put(e.request, fresh.clone()));
+                    return fresh;
+                });
+            })
+        );
+        return;
+    }
+
+    // Network-first for app HTML itself
+    e.respondWith(
+        fetch(e.request).then(resp => {
+            if(resp.ok){const clone=resp.clone();caches.open(CACHE).then(c=>c.put(e.request,clone));}
+            return resp;
+        }).catch(() => caches.match(e.request))
+    );
+});`;
+
+    const blob = new Blob([swCode], {type:'text/javascript'});
+    const url = URL.createObjectURL(blob);
+    navigator.serviceWorker.register(url)
+        .then(() => URL.revokeObjectURL(url))
+        .catch(() => {});
+})();
+
+/* ══════════════════════════════════════════════════════
+ * KEYBOARD SHORTCUTS
+ * ══════════════════════════════════════════════════════ */
+document.addEventListener('keydown', e => {
+    if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
+    if(e.key==='f'||e.key==='F') Timer.enterFocusMode();
+    if(e.key===' '){e.preventDefault();Timer.toggle();}
+    if(e.key==='Escape'){Utils.el('focus-overlay').classList.remove('visible');Modal.hideAll();Confirm._close(false);}
+    if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();UndoRedo.undo();}
+});
+
+// Global search → navigate to entries and filter
+Utils.el('search-input')?.addEventListener('input', Utils.debounce(function(){
+    if(this.value.length>0){const f=Utils.el('filter-search');if(f)f.value=this.value;Nav.go(1);Entries.render();}
+},200));
+
+// Resume rAF on tab focus
+document.addEventListener('visibilitychange', ()=>Timer.onPageVisible());
+
+// Multi-tab sync via storage events
+window.addEventListener('storage', e => {
+    if(Object.values(KEYS).includes(e.key)){
+        State.load();App.refreshAll();
+        if(e.key===KEYS.timerRunning&&e.newValue==='0'&&Timer._rafId){Timer._stopLoop();Timer._setRunningUI(false);}
+    }
+});
+
+// Warn on unsaved changes
+window.addEventListener('beforeunload', e => {
+    if(State.isDirty()){e.preventDefault();e.returnValue='';}
+});
+
+/* ══════════════════════════════════════════════════════
+ * INIT
+ * ══════════════════════════════════════════════════════ */
+window.addEventListener('load', () => {
+    try{
+        State.load();
+        Selects.refreshAll();
+        Filters.init();
+        App.refreshAll();
+        Timer.restore();
+        Reports.reportMonth = new Date();
+        Reports.updateMonthLabel();
+        Stats.setPeriod('today');
+        UI.initInstall();
+
+        window.addEventListener('error', ev => {
+            console.error('[TT]', ev.error);
+            Toast.show('Algo salió mal. Recarga la página.','fa-triangle-exclamation','#ef4444');
+        });
+        window.addEventListener('unhandledrejection', ev => console.error('[TT]', ev.reason));
+
+        console.info('[Toggle Track v3.0-production] Ready ✦');
+    }catch(err){console.error('[TT] Init error', err);}
+});
+</script>
+</body>
+</html>
